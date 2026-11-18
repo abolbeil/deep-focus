@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("dfApp", {
   status: s => ipcRenderer.send("df:status", {
     tasks: Array.isArray(s?.tasks) ? s.tasks.slice(0, 15).map(t => ({ id: String(t?.id ?? "").slice(0, 20), name: String(t?.name ?? "").slice(0, 80), p: String(t?.p ?? "").slice(0, 60) })) : [],
     cur: String(s?.cur ?? "").slice(0, 20),
+    lastDone: s?.lastDone ? { id: String(s.lastDone.id ?? "").slice(0, 20), name: String(s.lastDone.name ?? "").slice(0, 80) } : null,
     task: String(s?.task ?? "").slice(0, 80),
     running: !!s?.running,
     skin: String(s?.skin ?? "auto").slice(0, 20),

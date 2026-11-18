@@ -232,7 +232,8 @@ body{font-family:var(--f-display);color:var(--fg);cursor:default}
     for (const t of [info.sh.a, info.sh.b]) if (t > info.A && t < info.B) { const ed = document.createElement("span"); ed.className = "edge"; ed.style.left = info.pct(t).toFixed(3) + "%"; tl.append(ed); }
     if (info.inShift) { const n = document.createElement("span"); n.className = "now"; n.style.left = info.pct(now).toFixed(3) + "%"; tl.append(n); }
     api?.status({
-      tasks: C.openTasks(S).slice(0, 15).map(t => ({id: t.id, name: t.name, p: t.p || ""})), cur: S.currentTask || "", task: run && S.running.k ? S.running.t : "",
+      tasks: C.openTasks(S).slice(0, 15).map(t => ({id: t.id, name: t.name, p: t.p || ""})), cur: S.currentTask || "",
+      lastDone: (S.tasks.filter(t => t.done && now - t.done < 15*6e4).sort((p, q) => q.done - p.done).map(t => ({id: t.id, name: t.name}))[0]) || null, task: run && S.running.k ? S.running.t : "",
       running: run, skin: S.skin, goal: S.goal, sessionGoal: S.sessionGoal, remind: S.remind, smart: {autoFocus: S.smart.autoFocus, autoPause: S.smart.autoPause, askStop: S.askStop, followModel: S.smart.followModel, revit: S.smart.revit}, auto: S.shift.auto, meeting: mtg, manualMeeting: !!S.meetingNow?.manual, meetCount: !!S.meetCount,
       tip: run ? `Focusing ${C.fmtClock(now - S.running.s)} · ${S.running.t || "Focus"}` : `Deep Focus · today ${C.fmtDur(todayMs)} · lost ${C.fmtDur(info.lost)}`
     });
@@ -565,6 +566,10 @@ body{font-family:var(--f-display);color:var(--fg);cursor:default}
         api?.notify("auto", cmd.reset === "all" ? "Fresh start: everything erased. A backup was saved first." : "Fresh start: history erased, your settings kept. A backup was saved first.");
       }
       if (cmd.crash === true) { logCrash(Date.now(), "", "user"); api?.notify("auto", "Revit crash logged. Time until you start again counts as \"Revit crash\"."); }
+      if (typeof cmd.reopen === "string") {
+        const t = C.task(S, cmd.reopen);
+        if (t && t.done) { t.done = null; S.currentTask = t.id; api?.notify("auto", `"${t.name}" is open again.`); }
+      }
       if (cmd.finish) {
         const id = typeof cmd.finish === "string" ? cmd.finish : S.currentTask;
         const r = id ? C.finishTask(S, id, Date.now(), X => C.stop(X)) : null;

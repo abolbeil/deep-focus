@@ -625,8 +625,10 @@ function menuTemplate(fromTray) {
       { label: "No task", type: "radio", checked: !status.cur, click: () => sendCmd({ task: null }) },
       { type: "separator" },
       { label: curTaskName() ? `Finish "${trim(curTaskName(), 40)}"` : "Finish current task", enabled: !!curTaskName(), accelerator: "Ctrl+Alt+D", click: () => sendCmd({ finish: true }) },
+      ...(status.lastDone ? [{ label: `Reopen "${trim(status.lastDone.name, 40)}"`, sublabel: "Finished by mistake? Bring it back", click: () => sendCmd({ reopen: status.lastDone.id }) }] : []),
       ...linkItems(),
-      { label: "Add or manage tasks…", click: () => openDashboard() }
+      { type: "separator" },
+      { label: "Add, rename or delete tasks…", click: () => openDashboard() }
     ] },
     status.meeting
       ? { label: status.manualMeeting ? "End meeting" : "In a call (detected)", enabled: status.manualMeeting, click: () => sendCmd({ meeting: false }) }
@@ -789,7 +791,7 @@ let lastTip = "";
 ipcMain.on("df:status", (e, s) => {
   if (!fromWidget(e) || !s || typeof s !== "object") return;
   const changed = s.running !== status.running || s.skin !== status.skin || s.goal !== status.goal || s.auto !== status.auto || s.meeting !== status.meeting || s.manualMeeting !== status.manualMeeting || s.meetCount !== status.meetCount || s.cur !== status.cur || s.task !== status.task || JSON.stringify(s.tasks) !== JSON.stringify(status.tasks) || s.sessionGoal !== status.sessionGoal || JSON.stringify(s.remind) !== JSON.stringify(status.remind) || JSON.stringify(s.smart) !== JSON.stringify(status.smart);
-  status = { running: !!s.running, skin: String(s.skin), goal: Number(s.goal) || 300, auto: !!s.auto, meeting: !!s.meeting, manualMeeting: !!s.manualMeeting, meetCount: !!s.meetCount, sessionGoal: Number(s.sessionGoal) || 50, remind: { eyes: !!s.remind?.eyes, eyeMin: Number(s.remind?.eyeMin) || 20, stretch: !!s.remind?.stretch, stretchMin: Number(s.remind?.stretchMin) || 60 }, smart: { autoFocus: !!s.smart?.autoFocus, autoPause: !!s.smart?.autoPause, askStop: !!s.smart?.askStop, followModel: !!s.smart?.followModel, revit: s.smart?.revit !== false }, tasks: Array.isArray(s.tasks) ? s.tasks : [], cur: String(s.cur || ""), task: String(s.task || ""), tip: String(s.tip || "") };
+  status = { running: !!s.running, skin: String(s.skin), goal: Number(s.goal) || 300, auto: !!s.auto, meeting: !!s.meeting, manualMeeting: !!s.manualMeeting, meetCount: !!s.meetCount, sessionGoal: Number(s.sessionGoal) || 50, remind: { eyes: !!s.remind?.eyes, eyeMin: Number(s.remind?.eyeMin) || 20, stretch: !!s.remind?.stretch, stretchMin: Number(s.remind?.stretchMin) || 60 }, smart: { autoFocus: !!s.smart?.autoFocus, autoPause: !!s.smart?.autoPause, askStop: !!s.smart?.askStop, followModel: !!s.smart?.followModel, revit: s.smart?.revit !== false }, tasks: Array.isArray(s.tasks) ? s.tasks : [], cur: String(s.cur || ""), lastDone: s.lastDone && s.lastDone.id ? s.lastDone : null, task: String(s.task || ""), tip: String(s.tip || "") };
   if (tray && status.tip !== lastTip) { tray.setToolTip(status.tip); lastTip = status.tip; }
   if (changed) rebuildTray();
 });

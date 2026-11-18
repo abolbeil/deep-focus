@@ -9,7 +9,8 @@ First public release.
 - Day bar with focus, overtime, meetings, interruptions, breaks, waits, away and untracked time.
 - Automatic start and pause from app activity; idle and lock detection.
 - Teams, Zoom, Webex and browser call detection.
-- Tasks with running totals, session logs, and finish or reopen.
+- Tasks with running totals and session logs. Rename, link to a model, delete, finish or reopen.
+- Undo for every delete and for finishing a task; remove a wrong session from a task's log.
 - Stop reasons with sensible caps, so a forgotten reason never eats the afternoon.
 - Reports for any day, week, month or date range, as PDF, CSV or a copied summary.
 - Coach with pace to goal, best focus hours and tips.

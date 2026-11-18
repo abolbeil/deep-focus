@@ -24,7 +24,7 @@ Most of us can't say how many hours of real, uninterrupted work we did today. De
 - **Tiny widget, always visible.** A timer, today's total against your goal, and a bar of the day. Drag it anywhere; it stays on top.
 - **One click to start or stop.** Or let it start by itself after a few minutes of steady work, and pause when you walk away.
 - **The colours of your day.** Focus, overtime, meetings, interruptions, breaks, time away and untracked time, each with its own colour.
-- **Tasks.** Pick a task and every session counts toward it. See the running total, a log of every session, and finish it when it's done.
+- **Tasks.** Pick a task and every session counts toward it. See the running total and a log of every session. Rename, delete or finish it, with Undo if you slip.
 - **Stop reasons.** When you stop, one tap says why: coffee, a call, a model issue. "Lost" time turns into an honest record.
 - **Meetings.** Teams, Zoom, Webex and browser calls are noticed automatically and shown in purple.
 - **Reports.** Today, yesterday, a week, a month or any dates you choose. Save as PDF or CSV, or copy a short summary.
