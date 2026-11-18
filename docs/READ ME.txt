@@ -1,0 +1,34 @@
+DEEP FOCUS - a small always-on-top focus tracker for Windows
+=============================================================
+
+Start: double-click DeepFocus.exe. No installation needed.
+Keep this whole folder together (you can move it anywhere, e.g. Documents).
+
+The first time it opens, a short welcome asks for your working hours,
+daily goal and theme. You can change everything later.
+
+Using the widget
+  Click            start or stop focusing
+  Right-click      tasks, themes, reminders, reports and settings
+  Drag             move it anywhere (it stays on top of other windows)
+
+Shortcuts (work from any app)
+  Ctrl+Alt+F   start or stop focus
+  Ctrl+Alt+D   finish the current task
+  Ctrl+Alt+M   start a meeting
+  Ctrl+Alt+T   click-through on or off (hold Ctrl over the widget to use it)
+  Ctrl+Alt+W   show or hide the widget
+
+Lost the widget? Click the Deep Focus icon in the system tray (near the clock).
+
+Windows SmartScreen may warn you because the app isn't code-signed.
+Click "More info", then "Run anyway".
+
+Your data stays on this computer (%APPDATA%\Deep Focus) and a daily backup is
+saved to Documents\Deep Focus\Backups. The app makes no internet connections.
+
+Revit users: the pyRevit folder holds an optional extension for exact Revit
+load and sync times. Install it from the widget menu: Revit > Install pyRevit link.
+
+Help, ideas and bug reports: https://github.com/abolbeil/deep-focus
+Free and open source under the MIT licence.

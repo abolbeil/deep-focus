@@ -1,0 +1,27 @@
+name: Bug report
+description: Something isn't working as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Deep Focus version
+      description: Right-click the widget → About Deep Focus
+      placeholder: "1.0.0"
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 23H2"
+  - type: dropdown
+    id: revit
+    attributes:
+      label: Do you use the Revit features?
+      options: ["No", "Yes, without pyRevit", "Yes, with the pyRevit link"]

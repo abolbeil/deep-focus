@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Deep Focus · Report</title>
+<style>
+/*TOKENS*/
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-display);padding:18px 16px 40px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13px;transition:.25s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+/*RPCSS*/
+</style>
+</head>
+<body>
+<div class="rp" id="rpRoot"></div>
+<div class="toast no-print" id="toast" role="status" aria-live="polite"></div>
+<script src="core.js"></script>
+<script src="report.js"></script>
+<script>
+(() => {
+  "use strict";
+  const C = window.DFCore, api = window.dfApp;
+  let S = C.load();
+  if (S.skin !== "auto") document.documentElement.setAttribute("data-skin", S.skin);
+  let tt;
+  const toast = m => { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2600); };
+  // Save only report fields onto the latest stored state, so focus data written by the widget is never overwritten
+  const save = () => { const cur = C.load(); cur.report = S.report; C.save(cur); };
+  const H = {segs: C.shiftSegs, goalMs: C.goalMs, totals: C.totals, shift: C.shiftOf, sod: C.startOfDay, DAY: C.DAY, stopTotals: C.stopTotals, taskLost: C.taskLost};
+  window.DFReport.render(document.getElementById("rpRoot"), S, H, {
+    desktop: true, save,
+    copy: (text, msg) => api.copy(text).then(() => toast(msg)),
+    pdf: name => api.savePdf(name).then(r => r?.ok ? toast(`Saved ${r.file}`) : r?.canceled ? null : toast("Couldn't save the PDF. Try another folder.")),
+    csv: (text, name) => api.saveCsv(text, name).then(r => r?.ok ? toast(`Saved ${r.file}`) : r?.canceled ? null : toast("Couldn't save the CSV. Try another folder."))
+  });
+})();
+</script>
+</body>
+</html>

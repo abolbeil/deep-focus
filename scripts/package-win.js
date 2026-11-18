@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// Packages the built app (out/app) into a portable Windows folder and zip:
+//   out/DeepFocus/                         DeepFocus.exe and everything it needs
+//   out/DeepFocus-Windows-x64-vX.Y.Z.zip   the download for GitHub Releases
+// Works on Windows, macOS and Linux: it downloads the official Electron build for Windows.
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const { downloadArtifact } = require("@electron/get");
+const extract = require("extract-zip");
+const archiver = require("archiver");
+const ResEdit = require("resedit");
+
+const ROOT = path.join(__dirname, "..");
+const OUT = path.join(ROOT, "out");
+const APP = path.join(OUT, "app");
+const DIST = path.join(OUT, "DeepFocus");
+const pkg = require(path.join(ROOT, "package.json"));
+const electronVersion = require("electron/package.json").version;
+
+function setExeResources(exePath) {
+  const exe = ResEdit.NtExecutable.from(fs.readFileSync(exePath), { ignoreCert: true });
+  const res = ResEdit.NtExecutableResource.from(exe);
+  const ico = ResEdit.Data.IconFile.from(fs.readFileSync(path.join(ROOT, "src", "icon.ico")));
+  const groups = ResEdit.Resource.IconGroupEntry.fromEntries(res.entries);
+  const id = groups.length ? groups[0].id : 1, lang = groups.length ? groups[0].lang : 1033;
+  ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, id, lang, ico.icons.map(i => i.data));
+  const vi = ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0];
+  const [a, b, c] = pkg.version.split(".").map(n => parseInt(n, 10) || 0);
+  vi.setStringValues({ lang: 1033, codepage: 1200 }, {
+    FileDescription: "Deep Focus", ProductName: "Deep Focus", CompanyName: "Deep Focus (open source)",
+    OriginalFilename: "DeepFocus.exe", InternalName: "DeepFocus", LegalCopyright: "MIT licence"
+  });
+  vi.setFileVersion(a, b, c, 0, 1033); vi.setProductVersion(a, b, c, 0, 1033);
+  vi.outputToResourceEntries(res.entries);
+  res.outputResource(exe);
+  fs.writeFileSync(exePath, Buffer.from(exe.generate()));
+}
+
+function zipFolder(dir, file) {
+  return new Promise((resolve, reject) => {
+    const out = fs.createWriteStream(file);
+    const zip = archiver("zip", { zlib: { level: 9 } });
+    out.on("close", resolve); zip.on("error", reject);
+    zip.pipe(out); zip.directory(dir, path.basename(dir)); zip.finalize();
+  });
+}
+
+(async () => {
+  if (!fs.existsSync(path.join(APP, "main.js"))) throw new Error("Run `npm run build` first.");
+  console.log(`Downloading Electron ${electronVersion} for Windows x64…`);
+  const zip = await downloadArtifact({ version: electronVersion, artifactName: "electron", platform: "win32", arch: "x64" });
+  fs.rmSync(DIST, { recursive: true, force: true });
+  await extract(zip, { dir: DIST });
+
+  fs.renameSync(path.join(DIST, "electron.exe"), path.join(DIST, "DeepFocus.exe"));
+  fs.rmSync(path.join(DIST, "resources", "default_app.asar"), { force: true });
+  fs.cpSync(APP, path.join(DIST, "resources", "app"), { recursive: true });
+  // Only the Windows koffi binary belongs in the Windows download
+  const kb = path.join(DIST, "resources", "app", "node_modules", "koffi", "build", "koffi");
+  for (const d of fs.readdirSync(kb)) if (d !== "win32_x64") fs.rmSync(path.join(kb, d), { recursive: true, force: true });
+  fs.cpSync(path.join(ROOT, "pyrevit", "DeepFocus.extension"), path.join(DIST, "pyRevit", "DeepFocus.extension"), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, "docs", "READ ME.txt"), path.join(DIST, "READ ME.txt"));
+  fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(DIST, "LICENSE.txt"));
+  fs.renameSync(path.join(DIST, "LICENSE"), path.join(DIST, "LICENSE.electron.txt"));
+  setExeResources(path.join(DIST, "DeepFocus.exe"));
+
+  const file = path.join(OUT, `DeepFocus-Windows-x64-v${pkg.version}.zip`);
+  fs.rmSync(file, { force: true });
+  await zipFolder(DIST, file);
+  console.log(`Packaged ${path.relative(ROOT, file)} (${(fs.statSync(file).size / 1048576).toFixed(1)} MB)`);
+})().catch(e => { console.error(e.message || e); process.exit(1); });

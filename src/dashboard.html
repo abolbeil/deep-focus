@@ -1,0 +1,1628 @@
+<title>Deep Focus Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@300;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one centred instrument card — a toggle dial, the shift timeline, then the week. */
+:root{
+  --bg:#f3f1f7; --bg2:#e6e1f0; --panel:#ffffffcc; --line:#d9d2e6;
+  --fg:#1d1a26; --muted:#6c6680; --accent:#6b4cf6; --accent2:#e2559b; --on:#ffffff;
+  --glow:#6b4cf640;
+  --f-display:"Sora",ui-sans-serif,system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --r:18px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f0d17; --bg2:#1a1626; --panel:#1b1728cc; --line:#2d2740;
+  --fg:#ece9f5; --muted:#9a93b0; --accent:#8d74ff; --accent2:#ff6fb1; --on:#0f0d17; --glow:#8d74ff55; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f0d17; --bg2:#1a1626; --panel:#1b1728cc; --line:#2d2740;
+  --fg:#ece9f5; --muted:#9a93b0; --accent:#8d74ff; --accent2:#ff6fb1; --on:#0f0d17; --glow:#8d74ff55; color-scheme:dark}
+
+/* Skins — each a committed look, overriding the auto palette */
+:root[data-skin="ember"]{--bg:#140b08;--bg2:#2a130b;--panel:#1f100bcc;--line:#3d2015;--fg:#fbe9df;--muted:#c09582;--accent:#ff7a3d;--accent2:#ffcf5a;--on:#140b08;--glow:#ff7a3d55;color-scheme:dark}
+:root[data-skin="tide"]{--bg:#061a1f;--bg2:#0b2e36;--panel:#0b252bcc;--line:#16424b;--fg:#dff6f5;--muted:#86b6b6;--accent:#2fd3c3;--accent2:#5aa8ff;--on:#061a1f;--glow:#2fd3c355;color-scheme:dark}
+:root[data-skin="sakura"]{--bg:#fdf3f5;--bg2:#f7dfe6;--panel:#ffffffd9;--line:#efcfd9;--fg:#3b1d27;--muted:#93626f;--accent:#d9487a;--accent2:#8f6bd6;--on:#ffffff;--glow:#d9487a40;color-scheme:light}
+:root[data-skin="matcha"]{--bg:#eef0e4;--bg2:#dde3cc;--panel:#fbfcf5d9;--line:#cfd6b9;--fg:#1f2617;--muted:#667052;--accent:#4f7a28;--accent2:#b8862b;--on:#fbfcf5;--glow:#4f7a2840;color-scheme:light}
+:root[data-skin="graphite"]{--bg:#121315;--bg2:#1c1e21;--panel:#1a1c1fcc;--line:#2c2f33;--fg:#e8e9eb;--muted:#8b9096;--accent:#e8e9eb;--accent2:#9aa3ad;--on:#121315;--glow:#ffffff22;color-scheme:dark}
+
+/* Semantic neon: focused vs lost time */
+:root,:root[data-skin="sakura"],:root[data-skin="matcha"]{--brk:#0d9488;--brk-glow:#0d948855;--int:#ea580c;--int-glow:#ea580c55;--wait:#d97706;--wait-glow:#d9770655;--away:#7c8aa5;--meet:#8b3df0;--meet-glow:#8b3df055;--idle:#b9b4c4;--over:#2563eb;--over-glow:#2563eb55;--ok:#0fae5a;--ok-glow:#0fae5a55;--bad:#e3263f;--bad-glow:#e3263f55;--track:#ebe7f2;--tick:#00000018}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not([data-skin="sakura"]):not([data-skin="matcha"]){--brk:#2dd4bf;--brk-glow:#2dd4bf88;--int:#ff8a3d;--int-glow:#ff8a3d99;--wait:#ffb020;--wait-glow:#ffb02099;--away:#55627e;--meet:#c26bff;--meet-glow:#c26bff99;--idle:#4a4658;--over:#3aa8ff;--over-glow:#3aa8ff99;--ok:#3dff8f;--ok-glow:#3dff8f99;--bad:#ff3358;--bad-glow:#ff335899;--track:#07060c;--tick:#ffffff16}}
+:root[data-theme="dark"]:not([data-skin="sakura"]):not([data-skin="matcha"]),:root[data-skin="ember"],:root[data-skin="tide"],:root[data-skin="graphite"]{--brk:#2dd4bf;--brk-glow:#2dd4bf88;--int:#ff8a3d;--int-glow:#ff8a3d99;--wait:#ffb020;--wait-glow:#ffb02099;--away:#55627e;--meet:#c26bff;--meet-glow:#c26bff99;--idle:#4a4658;--over:#3aa8ff;--over-glow:#3aa8ff99;--ok:#3dff8f;--ok-glow:#3dff8f99;--bad:#ff3358;--bad-glow:#ff335899;--track:#07060c;--tick:#ffffff16}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{
+  background:radial-gradient(120% 80% at 50% -10%,var(--bg2),var(--bg) 60%) fixed, var(--bg);
+  color:var(--fg); font-family:var(--f-display); font-weight:300;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:20px 40px;
+}
+.wrap{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.02em;font-size:15px;display:flex;gap:8px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);transition:background .3s,box-shadow .3s;flex:none}
+.running .dot{background:var(--accent);box-shadow:0 0 0 4px var(--glow);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px transparent}}
+.icon-btn{background:none;border:1px solid var(--line);color:var(--fg);border-radius:10px;height:34px;min-width:34px;padding:0 12px;font:500 12px var(--f-display);cursor:pointer}
+.icon-btn:hover{border-color:var(--accent)}
+.icon-btn.primary{background:linear-gradient(135deg,var(--accent2),var(--accent));color:var(--on);border-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Dial */
+.dial{position:relative;width:min(280px,100%);aspect-ratio:1;max-width:100%;margin:6px auto 0}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.track{fill:none;stroke:var(--line);stroke-width:10}
+.prog{fill:none;stroke:url(#g);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+.toggle{
+  position:absolute;inset:22px;border-radius:50%;border:none;cursor:pointer;
+  background:radial-gradient(circle at 50% 35%,var(--bg2),var(--bg));
+  color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  box-shadow:inset 0 0 0 1px var(--line);transition:transform .15s,box-shadow .3s;
+}
+.toggle:active{transform:scale(.97)}
+.running .toggle{box-shadow:inset 0 0 0 1px var(--accent),0 0 50px var(--glow)}
+.clock{font:600 clamp(34px,11vw,46px) var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.state{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.running .state{color:var(--accent)}
+.hint{text-align:center;color:var(--muted);font-size:12px;margin-top:10px}
+kbd{font:500 11px var(--f-mono);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+
+.intent{display:flex;gap:8px;margin-top:14px}
+.intent input{flex:1;min-width:0;background:transparent;border:1px solid var(--line);border-radius:12px;color:var(--fg);font:400 14px var(--f-display);padding:10px 12px}
+.intent input::placeholder{color:var(--muted)}
+
+/* Shift timeline */
+.shift-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.shift-head b{font-weight:600;font-size:14px}
+.shift-head .goal-line{font-size:12px}
+/* Neon day bar: green = focused, red = time lost, dim = still ahead */
+.tl-wrap{position:relative;padding-top:30px}
+.tl{position:relative;height:16px;border-radius:999px;background:var(--track);
+  background-image:repeating-linear-gradient(90deg,transparent 0 calc(100% / var(--hours,8) - 1px),var(--tick) calc(100% / var(--hours,8) - 1px) calc(100% / var(--hours,8)));
+  box-shadow:inset 0 0 0 1px var(--line)}
+.seg{position:absolute;top:0;bottom:0;min-width:2px}
+.seg.ok{background:var(--ok);box-shadow:0 0 6px var(--ok),0 0 16px var(--ok-glow)}
+.seg.bad{background:var(--bad);box-shadow:0 0 6px var(--bad),0 0 14px var(--bad-glow);opacity:.92}
+.seg.idle{background:repeating-linear-gradient(135deg,var(--idle) 0 4px,color-mix(in srgb,var(--idle) 70%,transparent) 4px 8px)}
+.seg.over{background:var(--over);box-shadow:0 0 6px var(--over),0 0 16px var(--over-glow)}
+.seg.brk{background:var(--brk);box-shadow:0 0 6px var(--brk),0 0 14px var(--brk-glow)}
+.seg.int{background:var(--int);box-shadow:0 0 6px var(--int),0 0 14px var(--int-glow)}
+.seg.wait{background:var(--wait);box-shadow:0 0 6px var(--wait),0 0 16px var(--wait-glow)}
+.seg.away{background:var(--away)}
+.seg.meet{background:var(--meet);box-shadow:0 0 6px var(--meet),0 0 16px var(--meet-glow)}
+.edge{position:absolute;top:-4px;bottom:-4px;width:0;border-left:1px dashed var(--muted);z-index:1}
+.seg.first{border-radius:999px 0 0 999px}
+.seg.live{animation:flow 1.4s ease-in-out infinite}
+@keyframes flow{50%{filter:brightness(1.35)}}
+.now{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;border-radius:3px;background:var(--fg);box-shadow:0 0 8px var(--fg);z-index:2}
+.now-lab{position:absolute;top:0;transform:translateX(-50%);font:600 12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px;white-space:nowrap;z-index:2}
+.tl-axis{display:flex;justify-content:space-between;font:400 10px var(--f-mono);color:var(--muted);margin-top:8px}
+.legend{display:grid;grid-template-columns:repeat(3,1fr);row-gap:12px;gap:8px;margin-top:14px}
+.legend div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.legend b{font:600 17px var(--f-mono);font-variant-numeric:tabular-nums}
+.legend span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:50%;flex:none}
+.l-ok b{color:var(--ok)} .l-ok i{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.l-bad b{color:var(--bad)} .l-bad i{background:var(--bad);box-shadow:0 0 6px var(--bad)}
+.l-left i{background:var(--tick)}
+.l-idle b{color:var(--muted)} .l-idle i{background:var(--idle)}
+.l-int b{color:var(--int)} .l-int i{background:var(--int);box-shadow:0 0 6px var(--int)}
+.l-brk b{color:var(--brk)} .l-brk i{background:var(--brk);box-shadow:0 0 6px var(--brk)}
+.l-wait b{color:var(--wait)} .l-wait i{background:var(--wait);box-shadow:0 0 6px var(--wait)}
+.l-away b{color:var(--muted)} .l-away i{background:var(--away)}
+.l-meet b{color:var(--meet)} .l-meet i{background:var(--meet);box-shadow:0 0 6px var(--meet)}
+.l-over b{color:var(--over)} .l-over i{background:var(--over);box-shadow:0 0 6px var(--over)}
+.shift-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.pill{font:500 11px var(--f-display);letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.on{color:var(--accent);border-color:var(--accent)}
+
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat b{font:600 20px var(--f-mono);font-variant-numeric:tabular-nums}
+.stat span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h2{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* Week bars */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:120px}
+.bar{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.bar i{display:block;width:100%;max-width:26px;border-radius:7px 7px 3px 3px;background:var(--line);min-height:3px;transition:height .5s}
+.bar.hit i{background:linear-gradient(var(--accent2),var(--accent))}
+.bar.today small{color:var(--fg);font-weight:600}
+.bar small{font:400 10px var(--f-mono);color:var(--muted)}
+.goal-line{font:400 11px var(--f-mono);color:var(--muted)}
+
+/* Sessions */
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.list li{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+.list li:first-child{border-top:0}
+.list .t{font:400 12px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.list .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .d{font:600 12px var(--f-mono)}
+.del{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;border-radius:6px}
+.del:hover{color:var(--accent2)}
+.empty{color:var(--muted);font-size:13px}
+
+/* Skins */
+.skins{display:flex;flex-wrap:wrap;gap:8px}
+.skin{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:6px 12px 6px 6px;display:flex;gap:7px;align-items:center;cursor:pointer;font:500 12px var(--f-display)}
+.skin[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.sw{width:18px;height:18px;border-radius:50%}
+
+.banner{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:8px 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row label{font-size:12px;color:var(--muted)}
+.row input[type=number],.row input[type=time],.row input[type=text]{background:transparent;border:1px solid var(--line);border-radius:10px;color:var(--fg);font:400 13px var(--f-mono);padding:7px 9px}
+.row input[type=number]{width:72px}
+.row input[type=text]{width:150px;font-family:var(--f-display)}
+.days{display:flex;gap:4px;flex-wrap:wrap}
+.days button{width:32px;height:30px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--muted);font:500 11px var(--f-mono);cursor:pointer}
+.days button[aria-pressed="true"]{color:var(--on);background:var(--accent);border-color:var(--accent)}
+textarea{width:100%;min-height:80px;background:transparent;border:1px solid var(--line);border-radius:12px;color:var(--fg);font:400 11px var(--f-mono);padding:10px;resize:vertical}
+details summary{cursor:pointer;list-style:none;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+details[open] summary{margin-bottom:12px}
+.settings{display:flex;flex-direction:column;gap:14px}
+.settings h3{margin:4px 0 0;font-size:12px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13px;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.confirm{display:flex;gap:6px;align-items:center;font-size:12px}
+.note{font-size:12px;color:var(--muted);line-height:1.5;border-left:2px solid var(--accent);padding-left:10px}
+.note[hidden]{display:none}
+
+/* Coach */
+.pace-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pace-top b{font:600 22px var(--f-mono);font-variant-numeric:tabular-nums}
+.pace-bar{position:relative;height:10px;border-radius:999px;background:var(--track);box-shadow:inset 0 0 0 1px var(--line);margin:10px 0 8px}
+.pace-bar i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--ok);box-shadow:0 0 6px var(--ok),0 0 14px var(--ok-glow);transition:width .6s}
+.pace-txt{font-size:13px;line-height:1.5;margin:0}
+.pace-txt[data-state="behind"]{color:var(--bad)} .pace-txt[data-state="tight"]{color:var(--accent2)} .pace-txt[data-state="done"],.pace-txt[data-state="good"]{color:var(--ok)}
+.ins-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;margin:16px 0 4px}
+.ins-grid div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ins-grid b{font:600 16px var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ins-grid span{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.tips{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.tips li{font-size:13px;line-height:1.5;padding-left:14px;position:relative}
+.tips li::before{content:"";position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.meet-btn{flex:none;border:1px solid var(--line);background:none;color:var(--fg);border-radius:12px;padding:0 12px;font:500 13px var(--f-display);cursor:pointer;display:flex;align-items:center;gap:7px}
+.meet-btn::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--meet)}
+.meet-btn[aria-pressed="true"]{border-color:var(--meet);color:var(--meet);box-shadow:0 0 12px var(--meet-glow)}
+.list li.meet .n{color:var(--meet)}
+.stack{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:100%;flex:1;min-height:0}
+.stack i{display:block;width:100%;max-width:26px;min-height:0}
+.bar .stack i.f{border-radius:0 0 3px 3px;background:var(--line);min-height:3px}
+.bar .stack i.f:first-child{border-radius:7px 7px 3px 3px}
+.bar.hit .stack i.f{background:linear-gradient(var(--accent2),var(--accent))}
+.bar .stack i.m{background:var(--meet);border-radius:7px 7px 0 0;opacity:.85}
+
+/* Stop reasons */
+.askbar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 12px 40px #0006;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);z-index:40}
+.askbar-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-size:13px}
+.askbar-h b{font-weight:600}
+.askbar-h button{background:none;border:0;color:var(--muted);font:500 12px var(--f-display);cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg2);color:var(--fg);border-radius:999px;padding:6px 11px;font:500 12px var(--f-display);cursor:pointer;display:flex;align-items:center;gap:6px}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--int)}
+.chip.personal::before{background:var(--brk)}
+.chip:hover{border-color:var(--accent)}
+.askbar .bar-t{height:2px;border-radius:2px;background:var(--line);margin-top:10px;overflow:hidden}
+.askbar .bar-t i{display:block;height:100%;background:var(--accent);animation:shrink linear forwards}
+@keyframes shrink{from{width:100%}to{width:0}}
+.rs-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rs-list li{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font-size:13px}
+.rs-list select,.rs-add select{background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--fg);font:400 12px var(--f-display);padding:5px 6px}
+.rs-add{display:flex;gap:6px;flex-wrap:wrap}
+.rs-add input{flex:1;min-width:120px;background:transparent;border:1px solid var(--line);border-radius:10px;color:var(--fg);font:400 13px var(--f-display);padding:7px 9px}
+
+/* My reminders */
+.rm-presets{display:flex;flex-wrap:wrap;gap:6px}
+.rm-presets button{border:1px dashed var(--line);background:none;color:var(--fg);border-radius:999px;padding:5px 11px;font:500 12px var(--f-display);cursor:pointer}
+.rm-presets button:hover{border-color:var(--accent)}
+.rm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rm-list li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.rm-list li.off{opacity:.5}
+.rm-list b{font-weight:500;font-size:13px;display:block}
+.rm-list small{font-size:11px;color:var(--muted)}
+.rm-add{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px}
+.rm-add input[type=text]{width:100%;background:transparent;border:1px solid var(--line);border-radius:10px;color:var(--fg);font:400 13px var(--f-display);padding:8px 10px}
+.rm-add select,.rm-add input[type=time],.rm-add input[type=number]{background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--fg);font:400 12px var(--f-display);padding:5px 6px}
+.askbar .acts{display:flex;flex-wrap:wrap;gap:6px}
+.askbar .acts button{border:1px solid var(--line);background:var(--bg2);color:var(--fg);border-radius:10px;padding:7px 12px;font:500 13px var(--f-display);cursor:pointer}
+.askbar .acts button.primary{background:linear-gradient(135deg,var(--accent2),var(--accent));color:var(--on);border-color:transparent}
+
+/* Tasks */
+.task-add{display:flex;gap:8px}
+.task-add input{flex:1;min-width:0;background:transparent;border:1px solid var(--line);border-radius:12px;color:var(--fg);font:400 14px var(--f-display);padding:10px 12px}
+.task-add input::placeholder{color:var(--muted)}
+.task-add{flex-wrap:wrap}
+.task-add #taskName{flex:2 1 170px}
+.task-add .tp-in{flex:1 1 110px}
+.tsave{border:1px solid var(--line);background:none;color:var(--fg);border-radius:8px;height:28px;padding:0 12px;font:500 12px var(--f-display);cursor:pointer}
+.tsave:hover{border-color:var(--accent)}
+.tproj{display:inline-block;font:500 10px var(--f-mono);padding:1px 7px;border-radius:999px;background:var(--bg2);color:var(--fg);margin-right:6px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.tlink{display:flex;gap:6px;align-items:center;font-family:var(--f-display)}
+.tlink input{flex:1;min-width:0;background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--fg);font:400 12px var(--f-mono);padding:5px 8px}
+.task-tabs{display:flex;gap:6px;margin:12px 0 4px}
+.task-tabs button{border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;padding:5px 12px;font:500 12px var(--f-display);cursor:pointer}
+.task-tabs button[aria-pressed="true"]{color:var(--fg);border-color:var(--accent)}
+.tasks{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column}
+.task{border-top:1px solid var(--line);padding:10px 0}
+.task:first-child{border-top:0}
+.trow{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center}
+.tplay{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);display:grid;place-items:center;cursor:pointer;padding:0}
+.tplay::after{content:"";border-left:10px solid var(--ok);border-top:6px solid transparent;border-bottom:6px solid transparent;margin-left:3px}
+.task.run .tplay{border-color:var(--ok);box-shadow:0 0 10px var(--ok-glow)}
+.task.run .tplay::after{border:0;width:10px;height:10px;border-radius:2px;background:var(--bad);margin:0}
+.task.done .tplay{visibility:hidden}
+.tmain{min-width:0;display:flex;flex-direction:column;gap:2px;cursor:pointer;background:none;border:0;color:inherit;text-align:left;padding:0;font:inherit}
+.tname{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task.cur .tname::before{content:"● ";color:var(--accent)}
+.task.done .tname{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.tmeta{font-size:11px;color:var(--muted)}
+.tchip{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:1px 7px;border-radius:999px;border:1px solid var(--line);margin-right:6px}
+.tchip.prog{color:var(--accent);border-color:var(--accent)} .tchip.run{color:var(--ok);border-color:var(--ok)} .tchip.done{color:var(--ok);border-color:transparent;background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.ttime{font:600 14px var(--f-mono);font-variant-numeric:tabular-nums}
+.tact{display:flex;gap:4px}
+.tact button{border:1px solid var(--line);background:none;color:var(--fg);border-radius:9px;height:30px;padding:0 9px;font:500 12px var(--f-display);cursor:pointer}
+.tact button:hover{border-color:var(--accent)}
+.tlog{list-style:none;margin:10px 0 0 44px;padding:10px 12px;border-radius:10px;background:var(--bg2);display:flex;flex-direction:column;gap:5px;font:400 12px var(--f-mono)}
+.tlog li{display:flex;justify-content:space-between;gap:10px}
+.tlog li.tot{border-top:1px solid var(--line);padding-top:6px;font-weight:600}
+.tlog .tdel{margin-top:4px;align-self:flex-start;font-family:var(--f-display)}
+.tempty{color:var(--muted);font-size:13px;padding:10px 0}
+@media (max-width:420px){.tact button.tl{display:none}}
+
+/* App usage */
+.usage-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--track);box-shadow:inset 0 0 0 1px var(--line)}
+.usage-bar i{display:block;height:100%}
+.u-design{background:var(--ok)} .u-docs{background:var(--over)} .u-comms{background:var(--meet)} .u-web{background:var(--accent2)} .u-other{background:var(--away)}
+.usage-leg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px 12px;margin-top:12px;font-size:12px}
+.usage-leg div{display:flex;align-items:center;gap:7px;min-width:0}
+.usage-leg i{width:9px;height:9px;border-radius:3px;flex:none}
+.usage-leg b{font:600 12px var(--f-mono);margin-left:auto}
+.proj{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.proj li{display:grid;grid-template-columns:1fr auto;gap:10px;font-size:13px;align-items:center}
+.proj li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj li b{font:600 12px var(--f-mono)}
+.proj li small{grid-column:1 / -1;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+.proj li small i{display:block;height:100%;background:var(--ok)}
+.auto-row{font-size:12px;color:var(--muted)}
+
+/* Mini mode: compact bar inside the page */
+.mini .hide-mini{display:none!important}
+.mini .dial{width:170px}
+.mini .clock{font-size:28px}
+
+/* Floating widget (rendered into the pop-out window) */
+.fw{height:100vh;display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(135deg,var(--bg2),var(--bg));color:var(--fg);font-family:var(--f-display);cursor:pointer;user-select:none;border:0;width:100%;text-align:left}
+.fw .fw-btn{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);background:var(--bg)}
+.fw .fw-btn::after{content:"";width:0;height:0;border-left:13px solid var(--accent);border-top:8px solid transparent;border-bottom:8px solid transparent;margin-left:4px}
+.fw.running .fw-btn{border-color:var(--accent);box-shadow:0 0 18px var(--glow)}
+.fw.running .fw-btn::after{border:0;width:13px;height:13px;border-radius:3px;background:var(--accent);margin:0}
+.fw-body{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.fw-clock{font:600 26px var(--f-mono);font-variant-numeric:tabular-nums;line-height:1}
+.fw-sub{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fw.running .fw-sub{color:var(--accent)}
+.fw-tl{height:7px;margin-top:3px}
+.fw-tl .edge{top:-2px;bottom:-2px}
+.fw-tl .now{top:-3px;bottom:-3px;width:2px}
+
+/*RP-CSS-START*/
+/*RP-CSS-END*/
+.report-view{position:fixed;inset:0;overflow:auto;background:var(--bg);z-index:30;padding-block:calc(16px + env(safe-area-inset-top,0px)) 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+@media print{.report-view{position:static;overflow:visible;padding:0;background:#fff}#app,.toast{display:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Welcome and guide */
+.wl{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:auto;padding-block:calc(16px + env(safe-area-inset-top,0px)) 16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wl-card{width:min(460px,100%);background:var(--panel-solid,var(--bg));border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.wl-card h2{margin:0;font:600 22px var(--f-display);text-wrap:balance}
+.wl-card p{margin:0;line-height:1.55;color:var(--fg)}
+.wl-muted{color:var(--muted)!important;font-size:13px}
+.wl-steps{display:flex;gap:6px}
+.wl-steps i{flex:1;height:4px;border-radius:9px;background:var(--line)}
+.wl-steps i.on{background:var(--accent)}
+.wl-logo{display:flex;align-items:center;gap:8px;font:600 13px var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.wl-step{display:flex;flex-direction:column;gap:12px}
+.wl-f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.wl-f small{color:var(--muted);opacity:.8}
+.wl-f input,.wl-f select{height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--fg);padding:0 10px;font:400 14px var(--f-display)}
+.wl-row{display:flex;gap:10px;flex-wrap:wrap}.wl-row .wl-f{flex:1 1 120px}
+.wl-days{display:flex;gap:6px;flex-wrap:wrap}
+.wl-days button{width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--fg);font:500 12px var(--f-display);cursor:pointer}
+.wl-days button[aria-pressed="true"]{background:var(--accent);color:var(--on,#fff);border-color:transparent}
+.wl-skins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wl-skins button{display:flex;align-items:center;gap:8px;height:40px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--fg);font:500 12px var(--f-display);cursor:pointer;padding:0 10px;min-width:0}
+.wl-skins button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.wl-skins i{width:18px;height:18px;border-radius:50%;flex:none}
+.wl-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4;cursor:pointer}
+.wl-check input{margin-top:3px;flex:none;accent-color:var(--accent)}
+.wl-check small{display:block;color:var(--muted);font-size:12px}
+.wl-how{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;line-height:1.5}
+.wl-nav{display:flex;gap:8px;align-items:center}.wl-nav span{flex:1}
+.gd-card{width:min(620px,100%);max-height:calc(100vh - 40px);overflow:auto}
+.gd-card h3{margin:6px 0 0;font:600 15px var(--f-display)}
+.gd-card ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;line-height:1.5;font-size:14px}
+.gd-head{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-22px;background:var(--panel-solid,var(--bg));padding-block:6px;margin-top:-6px}
+.gd-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 14px;font-size:13px}
+.gd-legend div{display:flex;align-items:center;gap:8px}
+.gd-legend i{width:10px;height:10px;border-radius:50%;flex:none}
+kbd{font:500 11px var(--f-mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px}
+</style>
+
+
+<div class="wl" id="welcome" hidden role="dialog" aria-modal="true" aria-labelledby="wlTitle">
+  <form class="wl-card" id="wlForm" novalidate>
+    <div class="wl-steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <section class="wl-step">
+      <div class="wl-logo"><span class="dot"></span>Deep Focus</div>
+      <h2 id="wlTitle">Welcome</h2>
+      <p>Deep Focus is a small widget that stays on your screen and tracks the time you spend in real, uninterrupted work. Your day shows as a coloured bar, so you can see at a glance where the hours went.</p>
+      <p class="wl-muted">Everything stays on this computer. No account, no internet, nothing is sent anywhere.</p>
+      <label class="wl-f">Your name <small>Optional. Shown on reports you share.</small><input id="wlName" maxlength="60" autocomplete="name"></label>
+    </section>
+    <section class="wl-step" hidden>
+      <h2>Your working hours</h2>
+      <p class="wl-muted">Time inside these hours makes up your day. Focus after them counts as overtime.</p>
+      <div class="wl-row"><label class="wl-f">Start<input type="time" id="wlStart" value="09:00"></label><label class="wl-f">End<input type="time" id="wlEnd" value="17:00"></label></div>
+      <div class="wl-days" id="wlDays" role="group" aria-label="Work days"></div>
+      <label class="wl-f">Daily focus goal
+        <select id="wlGoal"><option value="120">2 hours</option><option value="180">3 hours</option><option value="240" selected>4 hours</option><option value="300">5 hours</option><option value="360">6 hours</option></select>
+      </label>
+      <p class="wl-muted">Three to four hours of deep work is a strong day for most people. You can change this any time.</p>
+    </section>
+    <section class="wl-step" hidden>
+      <h2>Make it yours</h2>
+      <div class="wl-skins" id="wlSkins" role="group" aria-label="Theme"></div>
+      <label class="wl-check"><input type="checkbox" id="wlEyes" checked><span>20-20-20 eye breaks<small>Every 20 minutes, look 20 feet away for 20 seconds.</small></span></label>
+      <label class="wl-check"><input type="checkbox" id="wlStretch" checked><span>Stretch reminder every hour</span></label>
+      <label class="wl-check desk-only"><input type="checkbox" id="wlAuto" checked><span>Start focus by itself<small>After a few minutes of steady work in design apps or documents.</small></span></label>
+      <label class="wl-check desk-only"><input type="checkbox" id="wlRevit"><span>I use Autodesk Revit<small>Tracks time spent waiting on model loads and syncs, and links tasks to models.</small></span></label>
+      <label class="wl-check web-only"><input type="checkbox" id="wlSample" checked><span>Fill the dashboard with an example week<small>So you can look around first. Clear it with one click later.</small></span></label>
+    </section>
+    <section class="wl-step" hidden>
+      <h2>You're all set</h2>
+      <ul class="wl-how desk-only">
+        <li><b>Click</b> the widget to start or stop focusing.</li>
+        <li><b>Right-click</b> it for tasks, themes, reminders and reports.</li>
+        <li><b>Drag</b> it anywhere. It stays on top of other windows.</li>
+        <li><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F</kbd> starts or stops from anywhere.</li>
+      </ul>
+      <ul class="wl-how web-only">
+        <li>Press <b>Start</b> when you begin focused work and <b>Stop</b> when you're done.</li>
+        <li><b>Pop out widget</b> keeps a small timer on top of other windows (Chrome and Edge).</li>
+        <li>Add <b>tasks</b> to see how long each piece of work really takes.</li>
+      </ul>
+      <p class="wl-muted">The <b>Guide</b> button at the top of the dashboard explains everything else.</p>
+    </section>
+    <div class="wl-nav"><button type="button" class="icon-btn" id="wlBack">Back</button><span></span><button type="button" class="icon-btn" id="wlSkip">Skip</button><button type="submit" class="icon-btn primary" id="wlNext">Next</button></div>
+  </form>
+</div>
+
+<div class="wl" id="guide" hidden role="dialog" aria-modal="true" aria-labelledby="gdTitle">
+  <div class="wl-card gd-card">
+    <div class="gd-head"><h2 id="gdTitle">How Deep Focus works</h2><button class="icon-btn" id="gdClose" type="button">Close</button></div>
+    <h3>The widget</h3>
+    <ul>
+      <li><b>Click</b> to start or stop a focus session. <b>Right-click</b> for everything else. <b>Drag</b> to move it.</li>
+      <li>It stays on top of other windows. If it ever goes missing, use the tray icon or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd>.</li>
+      <li><b>Click-through</b> lets clicks pass through it to the window behind. Hold <kbd>Ctrl</kbd> over it to use it again.</li>
+    </ul>
+    <h3>Keyboard shortcuts (desktop app)</h3>
+    <ul>
+      <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> start or stop · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> finish the current task · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> start a meeting</li>
+      <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> click-through on or off · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd> show or hide the widget</li>
+    </ul>
+    <h3>The colours of your day</h3>
+    <div class="gd-legend">
+      <div class="l-ok"><i></i>Focused</div>
+      <div class="l-bad"><i></i>Lost: app open, not focusing</div>
+      <div class="l-over"><i></i>Overtime focus</div>
+      <div class="l-meet"><i></i>Meetings and calls</div>
+      <div class="l-int"><i></i>Interruptions</div>
+      <div class="l-brk"><i></i>Breaks</div>
+      <div class="l-wait"><i></i>Waiting on Revit</div>
+      <div class="l-away"><i></i>Away from the computer</div>
+      <div class="l-idle"><i></i>Not tracked (app closed)</div>
+    </div>
+    <h3>Tasks</h3>
+    <ul>
+      <li>Add tasks here in the dashboard. Pick one from the widget's right-click menu and every session counts toward it.</li>
+      <li>Start and stop as often as you like; the task keeps a running total and a log. <b>Finish</b> it when it's done.</li>
+      <li>Revit users can link a task to a model, and Deep Focus switches to it when that model is in front.</li>
+    </ul>
+    <h3>When you stop</h3>
+    <ul>
+      <li>Deep Focus asks why: coffee, a call, a model issue, and so on. One tap. This turns "lost" time into an honest record.</li>
+      <li>Change the reasons in Settings, or turn the question off from the widget menu (Smart automation).</li>
+    </ul>
+    <h3>Reports</h3>
+    <ul>
+      <li><b>Report</b> covers today, yesterday, a week, a month, or any dates you pick.</li>
+      <li>Save it as a PDF or CSV, or copy a short summary to paste into an email.</li>
+    </ul>
+    <h3>Reminders</h3>
+    <ul>
+      <li>Eye breaks, stretches and a break after long focus are built in. Add your own (lunch, medicine) under Settings.</li>
+      <li>Reminders wait while you're in a meeting.</li>
+    </ul>
+    <h3>Your data</h3>
+    <ul>
+      <li>Everything is stored on this computer only. The app makes no internet connections.</li>
+      <li>The desktop app saves a daily backup to <b>Documents\Deep Focus\Backups</b>. Restore it from the widget menu (Backups).</li>
+      <li>Deep Focus is free and open source. Ideas and bug reports are welcome on the project page: github.com/abolbeil/deep-focus</li>
+    </ul>
+  </div>
+</div>
+
+<div class="wrap" id="app">
+  <div class="top">
+    <div class="brand"><span class="dot"></span>Deep Focus</div>
+    <div class="row">
+      <button class="icon-btn" id="guideBtn" title="How Deep Focus works">Guide</button>
+      <button class="icon-btn" id="reportBtn" title="Reports for a day, week, month or any dates">Report</button>
+      <button class="icon-btn primary" id="popBtn" title="Float a small always-on-top widget">Pop out widget</button>
+      <button class="icon-btn" id="miniBtn" aria-pressed="false" title="Compact view">Mini</button>
+    </div>
+  </div>
+  <p class="note" id="popNote" hidden></p>
+
+  <div class="banner hide-mini" id="sampleBanner" hidden>
+    <span>Showing example history so you can see the week view.</span>
+    <button class="icon-btn" id="clearSample">Clear examples</button>
+  </div>
+
+  <section class="card">
+    <div class="dial">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent2)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs>
+        <circle class="track" cx="100" cy="100" r="92"/>
+        <circle class="prog" id="ring" cx="100" cy="100" r="92" stroke-dasharray="578.05" stroke-dashoffset="578.05"/>
+      </svg>
+      <button class="toggle" id="toggle" aria-pressed="false" aria-label="Start focus">
+        <span class="state" id="state">Tap to focus</span>
+        <span class="clock" id="clock">00:00</span>
+        <span class="goal-line" id="ringLabel">0m / 5h today</span>
+      </button>
+    </div>
+    <div class="hint hide-mini"><kbd>Space</kbd> start / stop · ring fills toward your daily goal</div>
+    <div class="intent hide-mini">
+      <input id="intent" maxlength="60" placeholder="What are you focusing on?" autocomplete="off">
+      <button class="meet-btn" id="meetBtn" aria-pressed="false" title="Log a meeting or call">Meeting</button>
+    </div>
+  </section>
+
+  <section class="card hide-mini" id="taskCard">
+    <h2>Tasks <span class="goal-line" id="taskSum"></span></h2>
+    <form class="task-add" id="taskForm" autocomplete="off">
+      <input id="taskName" maxlength="80" placeholder="Add a task, e.g. Level 2 drainage layout">
+      <input id="taskProj" class="tp-in" maxlength="60" list="modelList" placeholder="Revit model (optional)" aria-label="Revit model (optional)">
+      <button class="icon-btn primary" type="submit">Add</button>
+      <datalist id="modelList"></datalist>
+    </form>
+    <div class="task-tabs" role="group" aria-label="Show tasks">
+      <button type="button" data-f="open" aria-pressed="true">In progress</button>
+      <button type="button" data-f="done" aria-pressed="false">Completed</button>
+    </div>
+    <ul class="tasks" id="taskList"></ul>
+  </section>
+
+  <section class="card" id="shiftCard">
+    <div class="shift-head">
+      <b id="shiftTitle">Work day</b>
+      <span class="goal-line" id="shiftRange">07:00 – 15:00</span>
+    </div>
+    <div class="tl-wrap">
+      <span class="now-lab" id="nowLab" hidden>00:00:00</span>
+      <div class="tl" id="tl" role="img" aria-label="Today's shift: green focused, red lost, grey untracked, blue overtime, purple meetings, amber Revit waits, slate away"></div>
+    </div>
+    <div class="tl-axis" id="tlAxis"></div>
+    <div class="legend">
+      <div class="l-ok"><b id="lOk">0m</b><span><i></i>Focused</span></div>
+      <div class="l-bad"><b id="lBad">0m</b><span><i></i>Lost</span></div>
+      <div class="l-meet"><b id="lMeet">0m</b><span><i></i>Meetings</span></div>
+      <div class="l-int"><b id="lInt">0m</b><span><i></i>Interruptions</span></div>
+      <div class="l-brk"><b id="lBrk">0m</b><span><i></i>Breaks</span></div>
+      <div class="l-wait"><b id="lWait">0m</b><span><i></i>Revit waits</span></div>
+      <div class="l-away"><b id="lAway">0m</b><span><i></i>Away</span></div>
+      <div class="l-idle"><b id="lIdle">0m</b><span><i></i>Untracked</span></div>
+      <div class="l-over"><b id="lOver">0m</b><span><i></i>Overtime</span></div>
+      <div class="l-left"><b id="lLeft">8h</b><span><i></i>Ahead</span></div>
+    </div>
+    <div class="shift-foot">
+      <span class="goal-line" id="shiftStat"></span>
+      <span class="pill" id="shiftPill">Off shift</span>
+    </div>
+  </section>
+
+  <section class="card hide-mini" id="coach">
+    <h2>Coach <span class="goal-line" id="coachSub">last 14 days</span></h2>
+    <div class="pace-top"><b id="paceBig">5h to go</b><span class="goal-line" id="paceGoal">goal 5h</span></div>
+    <div class="pace-bar"><i id="paceFill" style="width:0%"></i></div>
+    <p class="pace-txt" id="paceTxt"></p>
+    <div class="ins-grid">
+      <div><b id="iAvg">—</b><span>Avg focus / day</span></div>
+      <div><b id="iHit">—</b><span>Days at goal</span></div>
+      <div><b id="iSess">—</b><span>Avg session</span></div>
+      <div><b id="iBest">—</b><span>Best window</span></div>
+      <div><b id="iMeet">—</b><span>Meetings / day</span></div>
+      <div><b id="iLost">—</b><span>Lost / day</span></div>
+    </div>
+    <ul class="tips" id="tips"></ul>
+  </section>
+
+  <section class="card hide-mini" id="usageCard" hidden>
+    <h2>Today on your PC <span class="goal-line" id="usageTot"></span></h2>
+    <div class="usage-bar" id="usageBar"></div>
+    <div class="usage-leg" id="usageLeg"></div>
+    <ul class="proj" id="projList"></ul>
+    <p class="auto-row" id="autoRow"></p>
+  </section>
+
+  <section class="card">
+    <div class="stats">
+      <div class="stat"><b id="sToday">0m</b><span>Today</span></div>
+      <div class="stat"><b id="sWeek">0h</b><span>7 days</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>Day streak</span></div>
+    </div>
+  </section>
+
+  <section class="card hide-mini">
+    <h2>This week <span class="goal-line" id="goalTxt"></span></h2>
+    <div class="week" id="week"></div>
+  </section>
+
+  <section class="card hide-mini">
+    <h2>Today's sessions <span class="goal-line" id="countTxt"></span></h2>
+    <ul class="list" id="list"></ul>
+  </section>
+
+  <section class="card hide-mini">
+    <h2>Theme</h2>
+    <div class="skins" id="skins"></div>
+  </section>
+
+  <section class="card hide-mini">
+    <details>
+      <summary>Settings &amp; data</summary>
+      <div class="settings">
+        <h3>Work shift</h3>
+        <div class="row"><label for="shLabel">Name</label><input type="text" id="shLabel" maxlength="30"></div>
+        <div class="row">
+          <label for="shStart">From</label><input type="time" id="shStart">
+          <label for="shEnd">to</label><input type="time" id="shEnd">
+        </div>
+        <div class="row"><span class="goal-line">Workdays</span><div class="days" id="days"></div></div>
+        <div class="row"><input type="checkbox" id="shAuto"><label for="shAuto">Start automatically at shift start and stop at shift end (while the page is open)</label></div>
+        <div class="row"><button class="icon-btn" id="rerunSetup" type="button">Run the welcome setup again</button></div>
+        <h3>Goals</h3>
+        <div class="row"><label for="goal">Daily focus goal (minutes)</label><input type="number" id="goal" min="10" max="960" step="10"></div>
+        <div class="row"><label for="sessGoal">Minimum focus per session (minutes)</label><input type="number" id="sessGoal" min="5" max="240" step="5"></div>
+        <div class="row"><label for="defName">Default session name</label><input type="text" id="defName" maxlength="30" placeholder="Uses the shift name"></div>
+        <div id="smartBox" hidden>
+          <h3>Smart automation</h3>
+          <div class="row"><input type="checkbox" id="smAuto"><label for="smAuto">Start focus automatically after</label><input type="number" id="smStart" min="2" max="30" step="1"><label for="smStart">min in design apps or documents</label></div>
+          <div class="row"><label for="smStop">Pause auto-started focus after</label><input type="number" id="smStop" min="2" max="30" step="1"><label for="smStop">min in email, chat or web</label></div>
+          <div class="row"><input type="checkbox" id="smRevit"><label for="smRevit">I use Autodesk Revit (model waits, crashes, tasks linked to models)</label></div>
+          <div class="row"><input type="checkbox" id="smFollow"><label for="smFollow">Switch to the task linked to the Revit model I'm working in (desktop app)</label></div>
+          <div class="row"><input type="checkbox" id="smPause"><label for="smPause">Pause any focus session when I'm away for</label><input type="number" id="smAway" min="5" max="60" step="1"><label for="smAway">min</label></div>
+        </div>
+        <h3>Stop reasons</h3>
+        <div class="row"><input type="checkbox" id="askStop"><label for="askStop">Ask why when I stop a session</label></div>
+        <div class="row"><input type="checkbox" id="askAway"><label for="askAway">Ask what it was when I come back after 5+ min away</label></div>
+        <div class="row"><input type="checkbox" id="rptBrk"><label for="rptBrk">Itemise personal breaks in the manager report (off: only a combined total)</label></div>
+        <ul class="rs-list" id="rsList"></ul>
+        <div class="rs-add"><input id="rsName" maxlength="30" placeholder="Add a reason, e.g. Site visit"><select id="rsCat" aria-label="Reason type"><option value="work">Work interruption</option><option value="personal">Personal break</option></select><button class="icon-btn" type="button" id="rsAdd">Add</button><button class="icon-btn" type="button" id="rsReset">Reset</button></div>
+        <h3 id="reminders">My reminders</h3>
+        <div class="rm-presets" id="rmPresets"></div>
+        <ul class="rm-list" id="rmList"></ul>
+        <div class="rm-add">
+          <input type="text" id="rmText" maxlength="60" placeholder="What should I remind you about? e.g. Take medicine">
+          <div class="row">
+            <select id="rmType" aria-label="When"><option value="time">At a time</option><option value="every">Repeat every</option></select>
+            <input type="time" id="rmTime" value="12:30" aria-label="Time">
+            <input type="number" id="rmEvery" min="10" max="480" step="5" value="90" aria-label="Minutes" hidden>
+            <span class="goal-line" id="rmEveryLbl" hidden>min</span>
+            <select id="rmLog" aria-label="Log as"></select>
+            <button class="icon-btn primary" type="button" id="rmAdd">Add reminder</button>
+          </div>
+          <div class="row" id="rmDaysRow"><span class="goal-line">Days</span><div class="days" id="rmDays"></div></div>
+          <div class="row" id="rmShiftRow" hidden><input type="checkbox" id="rmShift" checked><label for="rmShift">Only during my shift</label></div>
+        </div>
+        <h3>Health reminders</h3>
+        <div class="row"><input type="checkbox" id="rmEyes"><label for="rmEyes">20-20-20 eye breaks: every</label><input type="number" id="rmEyeMin" min="10" max="60" step="5"><label for="rmEyeMin">min, look 6 m away for 20 s</label></div>
+        <div class="row"><input type="checkbox" id="rmStretch"><label for="rmStretch">Stretch reminders: every</label><input type="number" id="rmStretchMin" min="15" max="180" step="5"><label for="rmStretchMin">min</label></div>
+        <div class="row"><input type="checkbox" id="meetCount"><label for="meetCount">Count meetings toward my daily goal</label></div>
+        <div class="row"><label for="minSess">Ignore sessions shorter than (seconds)</label><input type="number" id="minSess" min="0" max="600" step="5"></div>
+        <h3>Data</h3>
+        <div class="row">
+          <button class="icon-btn" id="exportBtn">Copy backup</button>
+          <button class="icon-btn" id="importBtn">Restore from backup</button>
+          <span id="resetWrap"></span>
+        </div>
+        <textarea id="io" placeholder="Paste a backup here, then press Restore." hidden></textarea>
+        <div class="goal-line">Data stays in this browser only. Nothing is sent anywhere, and it works offline once loaded.</div>
+      </div>
+    </details>
+  </section>
+</div>
+<div class="askbar" id="askBar" hidden role="dialog" aria-label="Why did you stop?"><div class="askbar-h"><b id="askTitle">Why did you stop?</b><button type="button" id="askSkip">Skip</button></div><div class="chips" id="askChips"></div><div class="bar-t"><i id="askTimer"></i></div></div>
+<div class="report-view" id="reportView" hidden><div class="rp" id="rpRoot"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<video id="pipVideo" muted playsinline hidden></video>
+
+<script id="rp-js">
+</script>
+<script>
+(() => {
+  "use strict";
+  const KEY = "deepfocus.v1";
+  const DAY = 864e5;
+  const SKINS = [
+    {id:"auto", name:"Aurora", c:["#6b4cf6","#e2559b"]},
+    {id:"ember", name:"Ember", c:["#ff7a3d","#ffcf5a"]},
+    {id:"tide", name:"Tide", c:["#2fd3c3","#5aa8ff"]},
+    {id:"sakura", name:"Sakura", c:["#d9487a","#8f6bd6"]},
+    {id:"matcha", name:"Matcha", c:["#4f7a28","#b8862b"]},
+    {id:"graphite", name:"Graphite", c:["#e8e9eb","#5d636a"]}
+  ];
+  const DOW = ["S","M","T","W","T","F","S"];
+  const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+
+  // ---------- Storage (defensive) ----------
+  const store = {
+    get(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
+    set(v){ try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch { return false; } }
+  };
+  const clampNum = (n, lo, hi, d) => Number.isFinite(+n) && String(n).trim() !== "" ? Math.min(hi, Math.max(lo, +n)) : d;
+  const cleanText = (s, n = 60) => String(s ?? "").replace(/[\u0000-\u001f]/g, "").slice(0, n);
+  const isHM = s => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+  const DEF_SHIFT = {label:"Work day", start:"09:00", end:"17:00", days:[1,2,3,4,5], auto:true};
+
+  /* @include segs.js (inserted by scripts/build.js) */
+
+  function sanitize(raw){
+    const out = {v:3, sessions:[], goal:300, minSec:30, skin:"auto", running:null, sample:false, setup:false, mini:false, shift:{...DEF_SHIFT, days:[...DEF_SHIFT.days]}, autoDay:0, presence:[], meetings:[], meetingNow:null, meetCount:false, report:{name:"", manager:"", from:"", notes:{}}, sessionGoal:50, defName:"", remind:{eyes:true, eyeMin:20, stretch:true, stretchMin:60}, waits:[], waitNow:null, away:[], usage:{}, smart:dfSanSmart(null), tasks:[], currentTask:null, stops:[], reasons:dfSanReasons(null), askStop:true, askAway:true, reportBreaks:false, custom:[], crashes:[]};
+    if (!raw || typeof raw !== "object") return out;
+    if (Array.isArray(raw.sessions)) {
+      out.sessions = raw.sessions
+        .filter(x => x && Number.isFinite(x.s) && Number.isFinite(x.e) && x.e > x.s && x.e - x.s < DAY)
+        .slice(-5000)
+        .map(x => ({s: Math.round(x.s), e: Math.round(x.e), t: cleanText(x.t), x: !!x.x, ...(dfTaskIdOk(x.k) ? {k: x.k} : {})}));
+    }
+    const g0 = clampNum(raw.goal, 10, 960, 300);
+    out.goal = (Number(raw.v) || 1) < 3 && g0 === 120 ? 300 : g0; // new default: 5h
+    out.minSec = clampNum(raw.minSec, 0, 600, 30);
+    out.skin = SKINS.some(k => k.id === raw.skin) ? raw.skin : "auto";
+    if (raw.running && Number.isFinite(raw.running.s) && raw.running.s <= Date.now())
+      out.running = {s: raw.running.s, t: cleanText(raw.running.t), auto: !!raw.running.auto, autoF: !!raw.running.autoF, ...(dfTaskIdOk(raw.running.k) ? {k: raw.running.k} : {})};
+    out.sample = !!raw.sample; out.mini = !!raw.mini;
+    out.setup = raw.setup === true || (Array.isArray(raw.sessions) && raw.sessions.some(x => x && !x.x)) || (Array.isArray(raw.tasks) && raw.tasks.length > 0);
+    out.autoDay = Number.isFinite(raw.autoDay) ? raw.autoDay : 0;
+    out.presence = dfSanPresence(raw.presence);
+    out.meetings = dfSanPresence(raw.meetings);
+    if (raw.meetingNow && Number.isFinite(raw.meetingNow.s) && raw.meetingNow.s <= Date.now()) out.meetingNow = {s: raw.meetingNow.s, manual: !!raw.meetingNow.manual};
+    out.meetCount = !!raw.meetCount;
+    out.sessionGoal = clampNum(raw.sessionGoal, 5, 240, 50);
+    out.defName = cleanText(raw.defName, 30);
+    const rm = raw.remind && typeof raw.remind === "object" ? raw.remind : {};
+    out.remind = {eyes: rm.eyes !== false, eyeMin: clampNum(rm.eyeMin, 10, 60, 20), stretch: rm.stretch !== false, stretchMin: clampNum(rm.stretchMin, 15, 180, 60)};
+    out.waits = dfSanWaits(raw.waits);
+    if (raw.waitNow && Number.isFinite(raw.waitNow.s) && raw.waitNow.s <= Date.now()) out.waitNow = {s: raw.waitNow.s, k: DF_KINDS.includes(raw.waitNow.k) ? raw.waitNow.k : "busy", d: dfxClean(raw.waitNow.d, 80)};
+    out.away = dfSanPresence(raw.away);
+    out.usage = dfSanUsage(raw.usage);
+    out.smart = dfSanSmart(raw.smart);
+    out.tasks = dfSanTasks(raw.tasks);
+    out.stops = dfSanStops(raw.stops);
+    out.custom = dfSanCustom(raw.custom);
+    out.crashes = dfSanCrashes(raw.crashes);
+    out.reasons = dfSanReasons(raw.reasons);
+    out.askStop = raw.askStop !== false; out.askAway = raw.askAway !== false; out.reportBreaks = !!raw.reportBreaks;
+    out.currentTask = out.tasks.some(t => t.id === raw.currentTask && !t.done) ? raw.currentTask : null;
+    const rp = raw.report;
+    if (rp && typeof rp === "object") {
+      out.report.name = cleanText(rp.name, 40); out.report.manager = cleanText(rp.manager, 40);
+      out.report.from = /^\d{4}-\d{2}-\d{2}$/.test(rp.from || "") ? rp.from : "";
+      if (rp.notes && typeof rp.notes === "object")
+        for (const [k, v] of Object.entries(rp.notes).slice(0, 120))
+          if (/^\d{4}-\d{2}(-\d{2}_\d{4}-\d{2}-\d{2})?$/.test(k) && typeof v === "string" && v) out.report.notes[k] = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, 2000);
+    }
+    const sh = raw.shift;
+    if (sh && typeof sh === "object") {
+      out.shift.label = cleanText(sh.label, 30) || DEF_SHIFT.label;
+      if (isHM(sh.start)) out.shift.start = sh.start;
+      if (isHM(sh.end)) out.shift.end = sh.end;
+      if (Array.isArray(sh.days)) out.shift.days = [...new Set(sh.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+      out.shift.auto = sh.auto !== false;
+    }
+    return out;
+  }
+
+  // ---------- Time helpers ----------
+  const startOfDay = ts => { const d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); };
+  const hmToMs = hm => { const [h, m] = hm.split(":").map(Number); return (h*60 + m) * 6e4; };
+  const pad = n => String(n).padStart(2, "0");
+  function fmtClock(ms){ const s = Math.max(0, Math.floor(ms/1000)), h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? `${h}:${pad(m)}:${pad(x)}` : `${pad(m)}:${pad(x)}`; }
+  function fmtDur(ms){ const m = Math.round(ms/6e4); if (m < 60) return m + "m"; const h = Math.floor(m/60), r = m%60; return r ? `${h}h ${r}m` : `${h}h`; }
+  const fmtTime = ts => new Date(ts).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+
+  // Shift window for the day containing ts (handles overnight shifts)
+  function shiftFor(ts){
+    const d0 = startOfDay(ts);
+    const a = d0 + hmToMs(S.shift.start);
+    let b = d0 + hmToMs(S.shift.end);
+    if (b <= a) b += DAY;
+    const workday = S.shift.days.includes(new Date(d0).getDay());
+    return {a, b, workday};
+  }
+
+  function seedExamples(){
+    const labels = ["Work day", "Design", "Drawings check", "Reports", "Coordination", "Email triage"];
+    const today = startOfDay(Date.now());
+    for (let d = 6; d >= 1; d--) {
+      const base = today - d*DAY;
+      if (![1,2,3,4,5].includes(new Date(base).getDay())) continue;
+      let t = base + 7*36e5 + 10*6e4;
+      const n = 3 + (d % 2);
+      for (let i = 0; i < n; i++) {
+        const len = (35 + ((d*7 + i*13) % 45)) * 6e4;
+        S.sessions.push({s:t, e:t+len, t:labels[(d+i)%labels.length], x:true});
+        t += len + 35*6e4;
+      }
+      S.presence.push({s: base + 8*36e5 + 20*6e4, e: base + 15*36e5});
+      S.meetings.push({s: base + 13*36e5, e: base + 13*36e5 + (30 + (d % 3) * 15)*6e4});
+      if (d % 2) S.sessions.push({s: base + 15*36e5 + 10*6e4, e: base + 15*36e5 + 55*6e4, t: "Overtime", x: true});
+    }
+    S.sample = true;
+    save();
+  }
+
+  // ---------- State ----------
+  let S = store.get();
+  const fresh = !S;
+  S = sanitize(S);
+  const save = () => store.set(S);
+  if (dfCloseStale(S, Date.now())) save();
+  if (!window.dfApp && dfRepairGaps(S, Date.now(), Date.now() - 14*DAY)) save();
+
+  // Progress toward the daily goal in [a,b): focus minus meeting overlap (plus meetings if counted)
+  function focusIn(a, b, now){ return dfGoalMs(S, a, b, now); }
+
+  // ---------- Actions ----------
+  function start(label, auto = false){
+    if (S.running) return;
+    const tk = dfCurTask(S);
+    S.running = {s: Date.now(), t: tk ? tk.name : cleanText(label), auto, ...(tk ? {k: tk.id} : {})};
+    requestWake(); save(); render(true);
+  }
+  function stop(at, ask){
+    if (!S.running) return;
+    const end = Math.min(at ?? Date.now(), Date.now());
+    if (ask && S.askStop) setTimeout(() => askReason(end, "Why did you stop?"), 50);
+    const sess = {s: S.running.s, e: end, t: S.running.t, x:false, ...(S.running.k ? {k: S.running.k} : {})};
+    S.running = null;
+    if (sess.e - sess.s >= S.minSec*1000) { S.sessions.push(sess); toast(`Logged ${fmtDur(sess.e-sess.s)} of focus`); }
+    else toast(`Under ${S.minSec}s, not logged`);
+    releaseWake(); save(); render(true);
+  }
+  function toggle(){ S.running ? stop(undefined, true) : start($("intent").value.trim() || defaultLabel()); }
+  function defaultLabel(){ const sh = shiftFor(Date.now()), now = Date.now(); return (sh.workday && now >= sh.a && now < sh.b) ? (S.defName || S.shift.label) : (S.defName || "Focus"); }
+
+  // Auto start/stop around the shift
+  function autoCheck(now){
+    if (S.running && S.running.auto) {
+      const sh = shiftFor(S.running.s);
+      if (now >= sh.b) { stop(sh.b); return; }
+    }
+    if (!S.shift.auto || S.running) return;
+    const sh = shiftFor(now), today = startOfDay(now);
+    if (sh.workday && now >= sh.a && now < sh.a + 5*6e4 && S.autoDay !== today) {
+      S.autoDay = today; start(S.defName || S.shift.label, true); toast(`${S.defName || S.shift.label} started`);
+    }
+  }
+
+  // Screen wake lock (optional)
+  let wake = null;
+  async function requestWake(){ try { wake = await navigator.wakeLock?.request("screen"); } catch { wake = null; } }
+  function releaseWake(){ try { wake?.release(); } catch {} wake = null; }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.running && !wake) requestWake(); });
+
+  // ---------- Rendering ----------
+  const CIRC = 578.05;
+  let lastKey = "";
+  let lastBeatSave = 0;
+  function tick(){
+    const now = Date.now();
+    autoCheck(now);
+    if (!window.dfApp) { dfBeat(S, now); if (now - lastBeatSave > 15000) { lastBeatSave = now; save(); } }
+    const today = startOfDay(now);
+    const todayMs = focusIn(today, today + DAY, now);
+    const live = S.running ? now - S.running.s : 0;
+    $("clock").textContent = fmtClock(S.running ? live : todayMs);
+    $("sToday").textContent = fmtDur(todayMs);
+    const pct = Math.min(1, todayMs / (S.goal*6e4));
+    $("ring").style.strokeDashoffset = String(CIRC * (1 - pct));
+    $("ringLabel").textContent = S.running
+      ? `${Math.floor(live/6e4)}/${S.sessionGoal}m session · ${fmtDur(todayMs)}/${fmtDur(S.goal*6e4)}`
+      : `${fmtDur(todayMs)} / ${fmtDur(S.goal*6e4)} today`;
+    if (!window.dfApp) { webReminders(now, live); webCustom(now); }
+    const mb = $("meetBtn"); mb.setAttribute("aria-pressed", String(!!S.meetingNow));
+    mb.textContent = S.meetingNow ? `End meeting · ${fmtDur(now - S.meetingNow.s)}` : "Meeting";
+    document.title = S.running ? `● ${fmtClock(live)} · Deep Focus` : "Deep Focus Tracker";
+    const info = renderShift(now);
+    tickTasks(now);
+    updateWidget(now, live, todayMs, pct, info);
+    const key = today + ":" + Math.floor(todayMs/6e4);
+    if (key !== lastKey) { lastKey = key; renderWeek(now); }
+  }
+
+  const shiftSegs = now => dfSegs(S, now);
+
+  // ---------- Web reminders (desktop app handles these itself) ----------
+  let rmEye = Date.now(), rmStretch = Date.now(), rmHidden = 0, goalFor = 0;
+  const STRETCHES = ["Roll your shoulders back 10 times, then tilt your head gently side to side.", "Stand up, reach both arms overhead and hold for 15 seconds.", "Wrist stretch: arm out, palm up, gently pull the fingers back for 15 seconds each hand.", "Stand and do 10 slow calf raises, then walk for a minute.", "Clasp your hands behind your back and open your chest for 15 seconds.", "Seated twist: turn gently left, then right, 10 seconds each side."];
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) rmHidden = Date.now();
+    else if (rmHidden && Date.now() - rmHidden > 5*6e4) { rmEye = rmStretch = Date.now(); }
+  });
+  function webReminders(now, live){
+    if (S.running && live >= S.sessionGoal*6e4 && goalFor !== S.running.s) { goalFor = S.running.s; toast(`Session goal reached: ${S.sessionGoal} min. Keep going or take a break.`); }
+    if (document.hidden || S.meetingNow) return;
+    if (S.remind.eyes && now - rmEye >= S.remind.eyeMin*6e4) { rmEye = now; toast("20-20-20: look at something 6 metres away for 20 seconds."); }
+    if (S.remind.stretch && now - rmStretch >= S.remind.stretchMin*6e4) { rmStretch = now; toast("Stretch: " + STRETCHES[Math.floor(now/6e4) % STRETCHES.length]); }
+  }
+
+  const fmtNow = ts => new Date(ts).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+
+  function paintSegs(doc, tl, info){
+    tl.replaceChildren();
+    tl.style.setProperty("--hours", String(Math.max(1, Math.round(info.len / 36e5))));
+    info.segs.forEach((g, i) => {
+      const el = doc.createElement("span");
+      el.className = `seg ${g.type}${g.live ? " live" : ""}${g.s === info.A ? " first" : ""}`;
+      el.style.left = info.pct(g.s).toFixed(3) + "%";
+      el.style.width = (info.pct(g.e) - info.pct(g.s)).toFixed(3) + "%";
+      el.title = `${({ok:"Focused", bad:"Lost", idle:"Untracked", over:"Overtime", meet:"Meeting", wait:"Waiting on Revit", away:"Away", int:"Interruption", brk:"Break"})[g.type]}${g.r ? ": " + g.r : ""} ${fmtTime(g.s)}–${fmtTime(g.e)} (${fmtDur(g.e - g.s)})`;
+      tl.append(el);
+    });
+    for (const t of [info.sh.a, info.sh.b]) if (t > info.A && t < info.B) { const ed = doc.createElement("span"); ed.className = "edge"; ed.style.left = info.pct(t).toFixed(3) + "%"; tl.append(ed); }
+  }
+
+  function renderShift(now){
+    const info = shiftSegs(now), {sh} = info, len = info.len;
+    $("shiftTitle").textContent = S.shift.label;
+    $("shiftRange").textContent = `${fmtTime(sh.a)} – ${fmtTime(sh.b)}`;
+    const pill = $("shiftPill");
+    pill.classList.toggle("on", info.inShift);
+    pill.textContent = !sh.workday ? "Day off" : info.inShift ? (S.meetingNow ? "In a meeting" : S.waitNow ? "Waiting on Revit" : S.running ? "Focusing" : "Losing time") : now < sh.a ? `Starts ${fmtTime(sh.a)}` : "Shift done";
+    $("lOk").textContent = fmtDur(info.focused);
+    $("lBad").textContent = fmtDur(info.lost);
+    $("lLeft").textContent = fmtDur(info.ahead);
+    $("lIdle").textContent = fmtDur(info.idle);
+    $("lMeet").textContent = fmtDur(info.meet);
+    $("lInt").textContent = fmtDur(info.int);
+    $("lBrk").textContent = fmtDur(info.brk);
+    $("lWait").textContent = fmtDur(info.wait);
+    $("lAway").textContent = fmtDur(info.away);
+    $("lOver").textContent = fmtDur(info.over);
+    const tracked = info.focused + info.lost + info.meet + info.wait + info.int + info.brk;
+    $("shiftStat").textContent = tracked ? `${Math.round(info.focused / tracked * 100)}% of tracked shift time in deep focus` : (sh.workday ? (now < sh.a ? "Shift hasn't started" : "Nothing tracked yet") : "No shift today");
+    paintSegs(document, $("tl"), info);
+    const lab = $("nowLab");
+    if (info.inShift) {
+      const n = document.createElement("span"); n.className = "now"; n.style.left = info.pct(now).toFixed(3) + "%"; $("tl").append(n);
+      lab.hidden = false; lab.textContent = fmtNow(now);
+      lab.style.left = `clamp(36px, ${info.pct(now).toFixed(3)}%, calc(100% - 36px))`;
+    } else lab.hidden = true;
+    const ax = $("tlAxis");
+    if (ax.dataset.k !== String(info.A) + len) {
+      ax.dataset.k = String(info.A) + len; ax.replaceChildren();
+      for (let i = 0; i <= 4; i++) { const t = document.createElement("span"); t.textContent = fmtTime(info.A + len*i/4); ax.append(t); }
+    }
+    return info;
+  }
+
+  function renderWeek(now){
+    const today = startOfDay(now);
+    const days = [];
+    for (let i = 6; i >= 0; i--) { const a = today - i*DAY, t = dfTotals(S, a, a + DAY, now); days.push({a, ms: focusIn(a, a + DAY, now), focus: t.focus, meet: S.meetCount ? 0 : t.meet}); }
+    const max = Math.max(S.goal*6e4, ...days.map(d => d.ms + d.meet));
+    const wk = $("week"); wk.replaceChildren();
+    for (const [i, d] of days.entries()) {
+      const b = document.createElement("div");
+      b.className = "bar" + (d.ms >= S.goal*6e4 ? " hit" : "") + (i === 6 ? " today" : "");
+      b.title = `${new Date(d.a).toLocaleDateString([], {weekday:"long"})}: ${fmtDur(d.ms)} focus${d.meet ? ` · ${fmtDur(d.meet)} meetings` : ""}`;
+      const st = document.createElement("div"); st.className = "stack";
+      if (d.meet) { const m = document.createElement("i"); m.className = "m"; m.style.height = (d.meet / max * 100).toFixed(1) + "%"; st.append(m); }
+      const bar = document.createElement("i"); bar.className = "f"; bar.style.height = (d.ms / max * 100).toFixed(1) + "%"; st.append(bar);
+      const lab = document.createElement("small"); lab.textContent = new Date(d.a).toLocaleDateString([], {weekday:"narrow"});
+      b.append(st, lab); wk.append(b);
+    }
+    $("sWeek").textContent = fmtDur(days.reduce((s, d) => s + d.ms, 0));
+    $("goalTxt").textContent = `goal ${fmtDur(S.goal*6e4)}/day`;
+    // Streak counts workdays meeting the goal; days off don't break it
+    let streak = 0, a = today, guard = 0;
+    const isWork = t => S.shift.days.length === 0 || S.shift.days.includes(new Date(t).getDay());
+    const met = t => focusIn(t, t+DAY, now) >= S.goal*6e4;
+    if (!met(a)) a -= DAY;
+    while (guard++ < 3650) {
+      if (met(a)) { streak++; a -= DAY; }
+      else if (!isWork(a)) a -= DAY;
+      else break;
+    }
+    $("sStreak").textContent = String(streak);
+    renderCoach(now);
+    renderUsage(now);
+  }
+
+  const CAT_NAMES = {design:"Design apps", docs:"Documents", comms:"Email & chat", web:"Web", other:"Other"};
+  function renderUsage(now){
+    const u = (S.usage || {})[dfDayKey(now)];
+    const card = $("usageCard");
+    if (!u || !Object.keys(u.c).length) { card.hidden = true; return; }
+    card.hidden = false;
+    const tot = Object.values(u.c).reduce((p, q) => p + q, 0);
+    $("usageTot").textContent = `${fmtDur(tot)} active`;
+    const bar = $("usageBar"), leg = $("usageLeg"); bar.replaceChildren(); leg.replaceChildren();
+    for (const cat of DF_CATS) {
+      const v = u.c[cat] || 0; if (!v) continue;
+      const i = document.createElement("i"); i.className = "u-" + cat; i.style.width = (v / tot * 100).toFixed(2) + "%"; i.title = `${CAT_NAMES[cat]} ${fmtDur(v)}`; bar.append(i);
+      const d = document.createElement("div"); const sw = document.createElement("i"); sw.className = "u-" + cat;
+      const b = document.createElement("b"); b.textContent = `${Math.round(v / tot * 100)}%`;
+      d.append(sw, document.createTextNode(CAT_NAMES[cat]), b); leg.append(d);
+    }
+    const ul = $("projList"); ul.replaceChildren();
+    const projs = Object.entries(u.p).sort((p, q) => q[1] - p[1]).slice(0, 5);
+    const pmax = projs.length ? projs[0][1] : 1;
+    for (const [name, v] of projs) {
+      const li = document.createElement("li"); const n = document.createElement("span"); n.textContent = name; n.title = name;
+      const b = document.createElement("b"); b.textContent = fmtDur(v);
+      const sm = document.createElement("small"); const fi = document.createElement("i"); fi.style.width = (v / pmax * 100).toFixed(1) + "%"; sm.append(fi);
+      li.append(n, b, sm); ul.append(li);
+    }
+    const sm = S.smart;
+    $("autoRow").textContent = sm.autoFocus ? `Auto-focus on: starts after ${sm.startMin} min in design apps or documents, pauses after ${sm.stopMin} min elsewhere or ${sm.awayMin} min away.` : "Auto-focus is off. Turn it on in Settings.";
+  }
+
+  function renderCoach(now){
+    const c = dfInsights(S, now, !!window.dfApp);
+    $("paceBig").textContent = c.remaining ? `${fmtDur(c.remaining)} to go` : `${fmtDur(c.done)} done`;
+    $("paceGoal").textContent = `${fmtDur(c.done)} of ${fmtDur(c.goal)}`;
+    $("paceFill").style.width = Math.min(100, c.done / c.goal * 100).toFixed(1) + "%";
+    const pt = $("paceTxt"); pt.textContent = c.pace.text; pt.dataset.state = c.pace.state;
+    $("coachSub").textContent = c.days ? `last ${c.days} tracked days` : "learning your rhythm";
+    $("iAvg").textContent = c.days ? fmtDur(c.avgDay) : "—";
+    $("iHit").textContent = c.days ? `${c.hitDays} / ${c.days}` : "—";
+    $("iSess").textContent = c.avgSession ? fmtDur(c.avgSession) : "—";
+    $("iBest").textContent = c.bestWindow;
+    $("iMeet").textContent = c.days ? fmtDur(c.avgMeet) : "—";
+    $("iLost").textContent = c.days ? fmtDur(c.avgLost) : "—";
+    const ul = $("tips"); ul.replaceChildren();
+    for (const t of c.tips) { const li = document.createElement("li"); li.textContent = t; ul.append(li); }
+  }
+
+  function renderList(){
+    const today = startOfDay(Date.now());
+    const items = [
+      ...S.sessions.map((x, i) => ({...x, i, kind:"focus"})).filter(x => x.e > today),
+      ...S.meetings.map((x, i) => ({...x, i, kind:"meet", t:"Meeting"})).filter(x => x.e > today)
+    ].sort((p, q) => q.s - p.s);
+    const ul = $("list"); ul.replaceChildren();
+    const nm = items.filter(x => x.kind === "meet").length;
+    $("countTxt").textContent = items.length ? `${items.length - nm} focus · ${nm} meetings` : "";
+    if (!items.length) { const li = document.createElement("li"); li.className = "empty"; li.style.display = "block"; li.textContent = "No sessions yet today. Tap the dial to start one."; ul.append(li); return; }
+    for (const x of items) {
+      const li = document.createElement("li"); if (x.kind === "meet") li.className = "meet";
+      const t = document.createElement("span"); t.className = "t"; t.textContent = `${fmtTime(x.s)}–${fmtTime(x.e)}`;
+      const n = document.createElement("span"); n.className = "n"; n.textContent = x.t || "Focus"; n.title = x.t || "Focus";
+      const d = document.createElement("span"); d.className = "d"; d.textContent = fmtDur(x.e - x.s);
+      const del = document.createElement("button"); del.className = "del"; del.textContent = "×"; del.setAttribute("aria-label", x.kind === "meet" ? "Delete meeting" : "Delete session");
+      del.onclick = () => { (x.kind === "meet" ? S.meetings : S.sessions).splice(x.i, 1); save(); render(true); toast(x.kind === "meet" ? "Meeting deleted" : "Session deleted"); };
+      li.append(t, n, d, del); ul.append(li);
+    }
+  }
+
+  function renderSkins(){
+    const wrap = $("skins"); wrap.replaceChildren();
+    for (const k of SKINS) {
+      const b = document.createElement("button"); b.className = "skin"; b.setAttribute("aria-pressed", String(S.skin === k.id));
+      const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = `linear-gradient(135deg,${k.c[0]},${k.c[1]})`;
+      b.append(sw, document.createTextNode(k.name));
+      b.onclick = () => { S.skin = k.id; save(); applySkin(); renderSkins(); };
+      wrap.append(b);
+    }
+  }
+  function applySkin(){
+    for (const r of [root, pipWin?.document.documentElement].filter(Boolean)) {
+      if (S.skin === "auto") r.removeAttribute("data-skin"); else r.setAttribute("data-skin", S.skin);
+      const th = root.getAttribute("data-theme"); if (r !== root) { th ? r.setAttribute("data-theme", th) : r.removeAttribute("data-theme"); }
+    }
+  }
+
+  function renderDays(){
+    const w = $("days"); w.replaceChildren();
+    for (const i of [1,2,3,4,5,6,0]) {
+      const b = document.createElement("button"); b.textContent = DOW[i];
+      b.setAttribute("aria-pressed", String(S.shift.days.includes(i)));
+      b.setAttribute("aria-label", new Date(2026, 10, 8 + i).toLocaleDateString([], {weekday:"long"}));
+      b.onclick = () => {
+        S.shift.days = S.shift.days.includes(i) ? S.shift.days.filter(d => d !== i) : [...S.shift.days, i].sort();
+        save(); renderDays(); render(true);
+      };
+      w.append(b);
+    }
+  }
+
+  function render(full){
+    const run = !!S.running;
+    $("app").classList.toggle("running", run);
+    $("app").classList.toggle("mini", S.mini);
+    $("miniBtn").setAttribute("aria-pressed", String(S.mini));
+    $("miniBtn").textContent = S.mini ? "Full" : "Mini";
+    $("toggle").setAttribute("aria-pressed", String(run));
+    $("toggle").setAttribute("aria-label", run ? "Stop focus" : "Start focus");
+    const ct = dfCurTask(S);
+    $("state").textContent = run ? (S.running.t || "Focusing") : ct ? "Tap to start task" : "Tap to focus";
+    $("intent").disabled = run || !!ct;
+    $("intent").value = ct ? ct.name : (run ? $("intent").value : $("intent").value === (lastTaskName || "") ? "" : $("intent").value);
+    lastTaskName = ct ? ct.name : "";
+    $("intent").placeholder = `What are you focusing on? (default: ${defaultLabel()})`;
+    renderTasks();
+    $("sampleBanner").hidden = !S.sample;
+    syncVideo();
+    if (full) { lastKey = ""; renderList(); }
+    tick();
+  }
+
+  // ---------- Tasks ----------
+  let taskFilter = "open", openLog = null, lastTaskName = "", confirmDel = null;
+  function taskStatus(t, now){
+    if (t.done) return {cls:"done", txt:`Completed ${new Date(t.done).toLocaleDateString([], {day:"numeric", month:"short"})}`};
+    if (S.running && S.running.k === t.id) return {cls:"run", txt:"Running"};
+    return dfTaskTime(S, t.id, now).ms > 0 ? {cls:"prog", txt:"In progress"} : {cls:"", txt:"To do"};
+  }
+  function taskToggle(id){
+    if (S.running && S.running.k === id) { stop(undefined, true); return; }
+    if (S.running) stop();
+    S.currentTask = id; start("");
+  }
+  function taskSelect(id){
+    if (S.currentTask === id && !S.running) { S.currentTask = null; save(); render(true); return; }
+    S.currentTask = id;
+    if (S.running && S.running.k !== id) { stop(); start(""); toast(`Switched to "${dfTask(S, id).name}"`); return; }
+    save(); render(true);
+  }
+  function taskFinish(id){
+    const r = dfFinishTask(S, id, Date.now(), () => stop());
+    if (!r) return;
+    save(); render(true);
+    toast(`Finished "${r.task.name}" · ${fmtDur(r.total)} total.${r.next ? ` Next: ${r.next.name}` : ""}`);
+  }
+  function renderTasks(){
+    const now = Date.now(), ul = $("taskList");
+    const open = dfOpenTasks(S), done = S.tasks.filter(t => t.done).sort((p, q) => q.done - p.done);
+    const list = taskFilter === "open" ? open : done.slice(0, 50);
+    const doneToday = done.filter(t => t.done >= startOfDay(now)).length;
+    $("taskSum").textContent = `${open.length} open · ${doneToday} done today`;
+    $("taskProj").hidden = S.smart.revit === false;
+    const pl = $("modelList"), known = dfKnownProjects(S);
+    if (pl.dataset.k !== known.join("|")) { pl.dataset.k = known.join("|"); pl.replaceChildren(...known.map(p => { const o = document.createElement("option"); o.value = p; return o; })); }
+    ul.replaceChildren();
+    if (!list.length) { const li = document.createElement("li"); li.className = "tempty"; li.textContent = taskFilter === "open" ? "No open tasks. Add one above, then press ▶ to start it." : "No completed tasks yet."; ul.append(li); return; }
+    for (const t of list) {
+      const st = taskStatus(t, now), tm = dfTaskTime(S, t.id, now);
+      const li = document.createElement("li");
+      li.className = `task ${st.cls}${S.currentTask === t.id ? " cur" : ""}`;
+      const row = document.createElement("div"); row.className = "trow";
+      const play = document.createElement("button"); play.className = "tplay"; play.type = "button";
+      play.setAttribute("aria-label", st.cls === "run" ? `Stop ${t.name}` : `Start ${t.name}`);
+      play.onclick = () => taskToggle(t.id);
+      const main = document.createElement("button"); main.type = "button"; main.className = "tmain"; main.title = t.done ? t.name : "Select as current task";
+      main.onclick = () => { if (!t.done) taskSelect(t.id); };
+      const nm = document.createElement("span"); nm.className = "tname"; nm.textContent = t.name;
+      const meta = document.createElement("span"); meta.className = "tmeta";
+      const chip = document.createElement("span"); chip.className = "tchip " + st.cls; chip.textContent = st.txt;
+      const tl0 = tm.n ? dfTaskLost(S, t.id, now) : 0;
+      meta.append(chip);
+      if (t.p) { const pc = document.createElement("span"); pc.className = "tproj"; pc.textContent = t.p; pc.title = `Linked to Revit model ${t.p}`; meta.append(pc); }
+      meta.append(document.createTextNode(tm.n ? `${tm.n} session${tm.n > 1 ? "s" : ""}${tl0 >= 6e4 ? ` · ${fmtDur(tl0)} paused` : ""}` : "not started"));
+      main.append(nm, meta);
+      const time = document.createElement("span"); time.className = "ttime"; time.dataset.tt = t.id; time.textContent = fmtDur(tm.ms);
+      const act = document.createElement("div"); act.className = "tact";
+      const logB = document.createElement("button"); logB.type = "button"; logB.className = "tl"; logB.textContent = openLog === t.id ? "Hide" : "Log";
+      logB.onclick = () => { openLog = openLog === t.id ? null : t.id; confirmDel = null; renderTasks(); };
+      const fin = document.createElement("button"); fin.type = "button";
+      if (t.done) { fin.textContent = "Reopen"; fin.onclick = () => { t.done = null; save(); render(true); toast(`Reopened "${t.name}"`); }; }
+      else { fin.textContent = "Finish"; fin.onclick = () => taskFinish(t.id); }
+      act.append(logB, fin);
+      row.append(play, main, time, act); li.append(row);
+      if (openLog === t.id) {
+        const lg = document.createElement("ul"); lg.className = "tlog";
+        const ss = S.sessions.filter(x => x.k === t.id).sort((p, q) => p.s - q.s);
+        if (S.running && S.running.k === t.id) ss.push({s: S.running.s, e: now, live: true});
+        if (!ss.length) { const e = document.createElement("li"); e.textContent = "No sessions yet."; lg.append(e); }
+        for (const x of ss) {
+          const e = document.createElement("li");
+          const a = document.createElement("span"); a.textContent = `${new Date(x.s).toLocaleDateString([], {weekday:"short", day:"numeric", month:"short"})} ${fmtTime(x.s)}–${x.live ? "now" : fmtTime(x.e)}`;
+          const b = document.createElement("span"); b.textContent = fmtDur(x.e - x.s); e.append(a, b); lg.append(e);
+        }
+        const tot = document.createElement("li"); tot.className = "tot";
+        const a = document.createElement("span"); a.textContent = "Cumulative"; const b = document.createElement("span"); b.textContent = fmtDur(tm.ms); tot.append(a, b); lg.append(tot);
+        const lr = document.createElement("li"); const la = document.createElement("span"); la.textContent = "Paused between sessions"; const lb = document.createElement("span"); lb.textContent = fmtDur(dfTaskLost(S, t.id, now)); lr.append(la, lb); lg.append(lr);
+        if (!t.done && (S.smart.revit !== false || t.p)) {
+          const lk = document.createElement("li"); lk.className = "tlink";
+          const lab = document.createElement("label"); lab.textContent = "Revit model"; lab.htmlFor = "tp_" + t.id;
+          const inp = document.createElement("input"); inp.id = "tp_" + t.id; inp.maxLength = 60; inp.setAttribute("list", "modelList"); inp.value = t.p || ""; inp.placeholder = "Not linked";
+          const sv = document.createElement("button"); sv.type = "button"; sv.className = "tsave"; sv.textContent = "Save";
+          sv.onclick = () => { t.p = inp.value.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60); save(); render(true); toast(t.p ? `"${t.name}" linked to ${t.p}` : `"${t.name}" unlinked`); };
+          inp.addEventListener("keydown", e => { if (e.key === "Enter") sv.click(); });
+          lk.append(lab, inp, sv); lg.append(lk);
+        }
+        const del = document.createElement("button"); del.type = "button"; del.className = "icon-btn tdel";
+        if (confirmDel === t.id) {
+          del.textContent = "Confirm: delete task (sessions stay in your history)";
+          del.onclick = () => {
+            if (S.running && S.running.k === t.id) stop();
+            S.tasks = S.tasks.filter(x => x.id !== t.id);
+            for (const x of S.sessions) if (x.k === t.id) delete x.k;
+            if (S.currentTask === t.id) S.currentTask = null;
+            confirmDel = null; openLog = null; save(); render(true); toast("Task deleted");
+          };
+        } else { del.textContent = "Delete task"; del.onclick = () => { confirmDel = t.id; renderTasks(); }; }
+        lg.append(del); li.append(lg);
+      }
+      ul.append(li);
+    }
+  }
+  function tickTasks(now){
+    for (const el of document.querySelectorAll("[data-tt]")) el.textContent = fmtDur(dfTaskTime(S, el.dataset.tt, now).ms);
+  }
+  $("taskForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const v = $("taskName").value.trim(); if (!v) return;
+    const t = dfAddTask(S, v, $("taskProj").value); $("taskName").value = ""; $("taskProj").value = ""; taskFilter = "open";
+    for (const b of document.querySelectorAll(".task-tabs button")) b.setAttribute("aria-pressed", String(b.dataset.f === "open"));
+    save(); render(true); toast((S.currentTask === t.id ? `Added "${t.name}" as your current task` : `Added "${t.name}"`) + (t.p ? ` · linked to ${t.p}` : ""));
+  });
+  for (const b of document.querySelectorAll(".task-tabs button")) b.onclick = () => {
+    taskFilter = b.dataset.f; openLog = null;
+    for (const x of document.querySelectorAll(".task-tabs button")) x.setAttribute("aria-pressed", String(x === b));
+    renderTasks();
+  };
+
+  // ---------- My reminders ----------
+  let rmDays = [1,2,3,4,5];
+  const PRESETS = [
+    {text:"Lunch time", type:"time", time:"12:30", days:[1,2,3,4,5], logAs:"lunch"},
+    {text:"Take medicine", type:"time", time:"09:00", days:[0,1,2,3,4,5,6]},
+    {text:"Drink some water", type:"every", every:60, shiftOnly:true},
+    {text:"Break from AI coding: step away and think", type:"every", every:90, shiftOnly:true, logAs:"break"},
+    {text:"Plan tomorrow's first task", type:"time", time:"14:45", days:[1,2,3,4,5]}
+  ];
+  function renderRm(){
+    const pre = $("rmPresets"); pre.replaceChildren();
+    for (const p of PRESETS) {
+      if ((S.custom || []).some(r => r.text === p.text)) continue;
+      const b = document.createElement("button"); b.type = "button"; b.textContent = "+ " + p.text.split(":")[0];
+      b.title = dfRemWhen(dfSanCustom([{...p, id:"preset01"}])[0]);
+      b.onclick = () => { const r = dfNewReminder(S, p); if (r) { save(); renderRm(); toast(`Added: ${r.text} · ${dfRemWhen(r)}`); } };
+      pre.append(b);
+    }
+    const ul = $("rmList"); ul.replaceChildren();
+    if (!(S.custom || []).length) { const li = document.createElement("li"); li.style.display = "block"; li.className = "empty"; li.textContent = "No reminders yet. Add one below or tap a suggestion."; ul.append(li); }
+    for (const r of S.custom || []) {
+      const li = document.createElement("li"); if (!r.on) li.className = "off";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = r.on; cb.setAttribute("aria-label", `Turn ${r.text} on or off`);
+      cb.onchange = () => { r.on = cb.checked; r.snooze = 0; save(); renderRm(); };
+      const tx = document.createElement("div"); const b = document.createElement("b"); b.textContent = r.text;
+      const sm = document.createElement("small"); const lg = r.logAs && S.reasons.find(x => x.id === r.logAs);
+      sm.textContent = dfRemWhen(r) + (lg ? ` · logs as ${lg.label}` : ""); tx.append(b, sm);
+      const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "×"; del.setAttribute("aria-label", `Delete ${r.text}`);
+      del.onclick = () => { S.custom = S.custom.filter(x => x !== r); save(); renderRm(); };
+      li.append(cb, tx, del); ul.append(li);
+    }
+    const dw = $("rmDays"); dw.replaceChildren();
+    for (const i of [1,2,3,4,5,6,0]) {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = DOW[i]; b.setAttribute("aria-pressed", String(rmDays.includes(i)));
+      b.onclick = () => { rmDays = rmDays.includes(i) ? rmDays.filter(d => d !== i) : [...rmDays, i]; renderRm(); };
+      dw.append(b);
+    }
+    const ls = $("rmLog"), cur = ls.value; ls.replaceChildren();
+    const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Don't pause focus"; ls.append(o0);
+    for (const r of S.reasons) { const o = document.createElement("option"); o.value = r.id; o.textContent = `Offer to pause as "${r.label}"`; ls.append(o); }
+    ls.value = cur;
+  }
+  $("rmType").onchange = () => {
+    const ev = $("rmType").value === "every";
+    $("rmTime").hidden = ev; $("rmEvery").hidden = !ev; $("rmEveryLbl").hidden = !ev; $("rmDaysRow").hidden = ev; $("rmShiftRow").hidden = !ev;
+  };
+  $("rmAdd").onclick = () => {
+    const text = $("rmText").value.trim(); if (!text) { $("rmText").focus(); return; }
+    const type = $("rmType").value;
+    if (type === "time" && !rmDays.length) { toast("Pick at least one day"); return; }
+    const r = dfNewReminder(S, {text, type, time: $("rmTime").value, days: rmDays, every: $("rmEvery").value, shiftOnly: $("rmShift").checked, logAs: $("rmLog").value});
+    if (!r) { toast("Up to 30 reminders. Delete one first."); return; }
+    $("rmText").value = ""; save(); renderRm(); toast(`Added: ${r.text} · ${dfRemWhen(r)}`);
+  };
+  // Web page shows reminders itself (the desktop widget does it in the app)
+  let rmCheckAt = 0;
+  function webCustom(now){
+    if (window.dfApp || now - rmCheckAt < 15000) return;
+    rmCheckAt = now;
+    const due = dfDueReminders(S, now, {away: document.hidden && rmHidden && now - rmHidden > 5*6e4});
+    if (!due.length) return;
+    save(); showRem(due[0]);
+  }
+  function showRem(d){
+    const r = d.r, reason = r.logAs && S.reasons.find(x => x.id === r.logAs);
+    $("askTitle").textContent = r.text + (d.late ? ` (was due ${fmtTime(d.at)})` : "");
+    const box = $("askChips"); box.replaceChildren();
+    const acts = document.createElement("div"); acts.className = "acts";
+    const mk = (label, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (cls) b.className = cls; b.onclick = () => { fn(); closeAsk(); }; acts.append(b); };
+    if (reason && S.running) mk(`Pause and log "${reason.label}"`, "primary", () => { const at = Date.now(); stop(at); dfAddStop(S, at, reason); save(); render(true); });
+    mk("Done", reason && S.running ? "" : "primary", () => {});
+    mk("Snooze 10 min", "", () => { const x = S.custom.find(y => y.id === r.id); if (x) { x.snooze = Date.now() + 10*6e4; save(); } });
+    box.append(acts);
+    $("askBar").hidden = false;
+    const t = $("askTimer"); t.style.animation = "none"; void t.offsetWidth; t.style.animation = "shrink 120s linear forwards";
+    clearTimeout(askTimerId); askTimerId = setTimeout(closeAsk, 120000);
+    try { if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification("Reminder", {body: r.text}); } catch {}
+  }
+
+  // ---------- Stop reasons ----------
+  let askAt = 0, askTimerId = 0;
+  function askReason(at, title){
+    askAt = at; $("askTitle").textContent = title;
+    const box = $("askChips"); box.replaceChildren();
+    for (const r of S.reasons) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip " + r.cat; b.textContent = r.label;
+      b.onclick = () => { dfAddStop(S, askAt, r); save(); closeAsk(); render(true); toast(`${r.label} logged`); };
+      box.append(b);
+    }
+    $("askBar").hidden = false;
+    const t = $("askTimer"); t.style.animation = "none"; void t.offsetWidth; t.style.animation = "shrink 20s linear forwards";
+    clearTimeout(askTimerId); askTimerId = setTimeout(closeAsk, 20000);
+  }
+  function closeAsk(){ $("askBar").hidden = true; clearTimeout(askTimerId); }
+  $("askSkip").onclick = closeAsk;
+  function renderReasons(){
+    const ul = $("rsList"); ul.replaceChildren();
+    for (const r of S.reasons) {
+      const li = document.createElement("li");
+      const n = document.createElement("span"); n.textContent = r.label;
+      const sel = document.createElement("select"); sel.setAttribute("aria-label", `Type of ${r.label}`);
+      for (const [v, l] of [["work", "Work interruption"], ["personal", "Personal break"]]) { const o = document.createElement("option"); o.value = v; o.textContent = l; o.selected = r.cat === v; sel.append(o); }
+      sel.onchange = () => { r.cat = sel.value; save(); render(true); };
+      const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "×"; del.setAttribute("aria-label", `Remove ${r.label}`);
+      del.onclick = () => { S.reasons = S.reasons.filter(x => x !== r); if (!S.reasons.length) S.reasons = dfSanReasons(null); save(); renderReasons(); };
+      li.append(n, sel, del); ul.append(li);
+    }
+  }
+  $("rsAdd").onclick = () => {
+    const v = $("rsName").value.trim(); if (!v) return;
+    if (S.reasons.length >= 20) { toast("Up to 20 reasons. Remove one first."); return; }
+    let id = v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 12) || "r";
+    while (S.reasons.some(r => r.id === id)) id = id.slice(0, 10) + Math.floor(Math.random() * 90 + 10);
+    S.reasons.push({id, label: cleanText(v, 30), cat: $("rsCat").value === "personal" ? "personal" : "work"});
+    $("rsName").value = ""; save(); renderReasons();
+  };
+  $("rsReset").onclick = () => { S.reasons = dfSanReasons(null); save(); renderReasons(); toast("Reasons reset to defaults"); };
+
+  let tt;
+  function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2200); }
+
+  // ---------- Floating widget ----------
+  // 1) Document Picture-in-Picture: a real always-on-top mini window (Chrome/Edge)
+  // 2) Video Picture-in-Picture fallback: a drawn widget; play/pause toggles focus
+  let pipWin = null, fw = null, videoMode = false, syncing = false;
+  const video = $("pipVideo"), canvas = document.createElement("canvas");
+  canvas.width = 480; canvas.height = 180;
+
+  async function popOut(){
+    if (pipWin) { pipWin.close(); return; }
+    if (document.pictureInPictureElement) { try { await document.exitPictureInPicture(); } catch {} return; }
+    if ("documentPictureInPicture" in window) {
+      try { await openDocPip(); return; } catch (e) { /* fall through */ }
+    }
+    if (document.pictureInPictureEnabled && canvas.captureStream) {
+      try { await openVideoPip(); return; } catch (e) { /* fall through */ }
+    }
+    showPopHelp();
+  }
+
+  async function openDocPip(){
+    pipWin = await window.documentPictureInPicture.requestWindow({width: 280, height: 96});
+    const d = pipWin.document;
+    for (const el of document.querySelectorAll('style, link[rel="stylesheet"]')) d.head.append(el.cloneNode(true));
+    d.title = "Deep Focus";
+    d.body.style.cssText = "margin:0;padding:0;overflow:hidden";
+    fw = d.createElement("button"); fw.className = "fw"; fw.setAttribute("aria-label", "Toggle focus");
+    const btn = d.createElement("span"); btn.className = "fw-btn";
+    const body = d.createElement("span"); body.className = "fw-body";
+    const clock = d.createElement("span"); clock.className = "fw-clock";
+    const sub = d.createElement("span"); sub.className = "fw-sub";
+    const tl = d.createElement("span"); tl.className = "tl fw-tl";
+    body.append(clock, sub, tl); fw.append(btn, body); d.body.append(fw);
+    fw._p = {clock, sub, tl};
+    fw.addEventListener("click", toggle);
+    d.addEventListener("keydown", e => { if (e.code === "Space" && !e.repeat) { e.preventDefault(); toggle(); } });
+    applySkin();
+    pipWin.addEventListener("pagehide", () => { pipWin = null; fw = null; $("popBtn").textContent = "Pop out widget"; });
+    $("popBtn").textContent = "Close widget";
+    $("popNote").hidden = true;
+    tick();
+  }
+
+  async function openVideoPip(){
+    drawCanvas(Date.now());
+    if (!video.srcObject) video.srcObject = canvas.captureStream(2);
+    video.hidden = false;
+    await video.play().catch(() => {});
+    if (!S.running) { syncing = true; video.pause(); syncing = false; }
+    await video.requestPictureInPicture();
+    videoMode = true;
+    $("popBtn").textContent = "Close widget";
+    toast("Use the widget's play / pause button to start and stop");
+    video.addEventListener("leavepictureinpicture", () => { videoMode = false; video.hidden = true; $("popBtn").textContent = "Pop out widget"; }, {once:true});
+  }
+  video.addEventListener("play", () => { if (!syncing && videoMode && !S.running) start(defaultLabel()); });
+  video.addEventListener("pause", () => { if (!syncing && videoMode && S.running) stop(); });
+  function syncVideo(){
+    if (!videoMode) return;
+    syncing = true;
+    if (S.running && video.paused) video.play().catch(() => {});
+    if (!S.running && !video.paused) video.pause();
+    syncing = false;
+  }
+
+  function cssVar(name){ return getComputedStyle(root).getPropertyValue(name).trim(); }
+  function drawCanvas(now){
+    const c = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+    const bg = cssVar("--bg"), bg2 = cssVar("--bg2"), fg = cssVar("--fg"), mu = cssVar("--muted"), ac = cssVar("--accent"), ac2 = cssVar("--accent2"), ln = cssVar("--line");
+    const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, bg2); g.addColorStop(1, bg);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const today = startOfDay(now), todayMs = focusIn(today, today + DAY, now);
+    const run = !!S.running;
+    c.beginPath(); c.arc(80, H/2, 46, 0, Math.PI*2); c.fillStyle = bg; c.fill();
+    c.lineWidth = 5; c.strokeStyle = run ? ac : ln; c.stroke();
+    c.fillStyle = ac;
+    if (run) c.fillRect(66, H/2 - 14, 28, 28);
+    else { c.beginPath(); c.moveTo(70, H/2 - 18); c.lineTo(98, H/2); c.lineTo(70, H/2 + 18); c.closePath(); c.fill(); }
+    c.fillStyle = fg; c.font = "600 54px 'JetBrains Mono', ui-monospace, monospace"; c.textBaseline = "alphabetic";
+    c.fillText(fmtClock(run ? now - S.running.s : todayMs), 150, 92);
+    c.fillStyle = run ? ac : mu; c.font = "500 20px Sora, system-ui, sans-serif";
+    c.fillText((run ? (S.running.t || "Focusing") : `Today ${fmtDur(todayMs)}`).toUpperCase().slice(0, 22), 152, 124);
+    const info = shiftSegs(now), ok = cssVar("--ok"), bad = cssVar("--bad");
+    c.fillStyle = cssVar("--track"); c.fillRect(152, 142, 300, 10);
+    for (const g of info.segs) {
+      c.shadowColor = c.fillStyle = ({ok, bad, idle: cssVar("--idle"), over: cssVar("--over"), meet: cssVar("--meet"), wait: cssVar("--wait"), away: cssVar("--away"), int: cssVar("--int"), brk: cssVar("--brk")})[g.type]; c.shadowBlur = g.type === "idle" ? 0 : 10;
+      c.fillRect(152 + 3*info.pct(g.s), 142, Math.max(2, 3*(info.pct(g.e) - info.pct(g.s))), 10);
+    }
+    c.shadowBlur = 0;
+    if (info.inShift) { c.fillStyle = fg; c.fillRect(152 + 3*info.pct(now) - 1, 136, 3, 22); }
+  }
+
+  function updateWidget(now, live, todayMs, pct, info){
+    if (fw) {
+      fw.classList.toggle("running", !!S.running);
+      fw._p.clock.textContent = fmtClock(S.running ? live : todayMs);
+      fw._p.sub.textContent = `${fmtTime(now)} · ` + (S.running ? (S.running.t || "Focusing") : `lost ${fmtDur(info.lost)}`);
+      paintSegs(pipWin.document, fw._p.tl, info);
+      if (info.inShift) { const n = pipWin.document.createElement("span"); n.className = "now"; n.style.left = info.pct(now).toFixed(3) + "%"; fw._p.tl.append(n); }
+      if (pipWin) pipWin.document.title = S.running ? `● ${fmtClock(live)}` : "Deep Focus";
+    }
+    if (videoMode) drawCanvas(now);
+  }
+
+  function showPopHelp(){
+    const n = $("popNote"); n.hidden = false;
+    n.textContent = "This browser blocks floating windows inside this page. Use the standalone file in Chrome or Edge, where Pop out opens a tiny always-on-top window. On Windows you can also pin any window on top with PowerToys (Win + Ctrl + T).";
+  }
+
+  // ---------- Wiring ----------
+  $("toggle").addEventListener("click", toggle);
+  $("popBtn").addEventListener("click", popOut);
+  document.addEventListener("keydown", e => {
+    if (e.code !== "Space" || e.repeat || !$("reportView").hidden) return;
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "button") return;
+    e.preventDefault(); toggle();
+  });
+  $("intent").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); toggle(); } });
+  // ---------- Monthly report ----------
+  function copyText(text, okMsg){
+    const fallback = () => {
+      const ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0"; document.body.append(ta); ta.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch {}
+      ta.remove(); toast(ok ? okMsg : "Copy failed. Select the text manually.");
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast(okMsg), fallback); else fallback();
+  }
+  function openReport(){
+    if (window.dfApp?.openReport) { window.dfApp.openReport(); return; }
+    const H = {segs: dfSegs, goalMs: dfGoalMs, totals: dfTotals, shift: dfShift, sod: startOfDay, DAY, stopTotals: dfStopTotals, taskLost: dfTaskLost};
+    window.DFReport.render($("rpRoot"), S, H, {desktop: false, save, copy: copyText, close: closeReport});
+    $("reportView").hidden = false; $("app").hidden = true; $("reportView").scrollTop = 0;
+  }
+  function closeReport(){ $("reportView").hidden = true; $("app").hidden = false; render(true); }
+  $("reportBtn").onclick = openReport;
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("reportView").hidden) closeReport(); });
+
+  let webResume = null;
+  $("meetBtn").onclick = () => {
+    const now = Date.now(), on = !S.meetingNow;
+    if (on && S.running) { webResume = S.running.t; stop(now); }
+    if (dfMeeting(S, on, now, true)) {
+      if (!on && webResume && !S.running) { start(webResume); toast("Meeting logged. Focus resumed."); }
+      else toast(on ? "Meeting started. Focus paused." : "Meeting logged");
+      if (!on) webResume = null;
+      save(); render(true);
+    }
+  };
+  const smSave = () => { S.smart = dfSanSmart({autoFocus: $("smAuto").checked, startMin: $("smStart").value, stopMin: $("smStop").value, autoPause: $("smPause").checked, awayMin: $("smAway").value, followModel: $("smFollow").checked, revit: $("smRevit").checked}); fillSettings(); save(); render(true); };
+  for (const id of ["smAuto", "smStart", "smStop", "smPause", "smAway", "smFollow", "smRevit"]) $(id).addEventListener("change", smSave);
+  $("askStop").addEventListener("change", e => { S.askStop = e.target.checked; save(); });
+  $("askAway").addEventListener("change", e => { S.askAway = e.target.checked; save(); });
+  $("rptBrk").addEventListener("change", e => { S.reportBreaks = e.target.checked; save(); });
+  $("sessGoal").addEventListener("change", e => { S.sessionGoal = clampNum(e.target.value, 5, 240, 50); e.target.value = S.sessionGoal; save(); render(false); });
+  $("defName").addEventListener("change", e => { S.defName = cleanText(e.target.value, 30).trim(); e.target.value = S.defName; save(); render(false); });
+  $("rmEyes").addEventListener("change", e => { S.remind.eyes = e.target.checked; save(); });
+  $("rmStretch").addEventListener("change", e => { S.remind.stretch = e.target.checked; save(); });
+  $("rmEyeMin").addEventListener("change", e => { S.remind.eyeMin = clampNum(e.target.value, 10, 60, 20); e.target.value = S.remind.eyeMin; save(); });
+  $("rmStretchMin").addEventListener("change", e => { S.remind.stretchMin = clampNum(e.target.value, 15, 180, 60); e.target.value = S.remind.stretchMin; save(); });
+  $("meetCount").addEventListener("change", e => { S.meetCount = e.target.checked; save(); render(true); });
+  $("miniBtn").onclick = () => { S.mini = !S.mini; save(); render(false); };
+  $("clearSample").onclick = () => { S.sessions = S.sessions.filter(x => !x.x); S.presence = S.presence.filter(p => p.e >= startOfDay(Date.now())); S.meetings = S.meetings.filter(p => p.e >= startOfDay(Date.now())); S.sample = false; save(); render(true); toast("Examples cleared"); };
+
+  function fillSettings(){
+    $("goal").value = S.goal; $("minSess").value = S.minSec; $("meetCount").checked = S.meetCount;
+    $("sessGoal").value = S.sessionGoal; $("defName").value = S.defName;
+    renderRm();
+    $("askStop").checked = S.askStop; $("askAway").checked = S.askAway; $("rptBrk").checked = S.reportBreaks; renderReasons();
+    $("smartBox").hidden = !window.dfApp;
+    $("smAuto").checked = S.smart.autoFocus; $("smStart").value = S.smart.startMin; $("smStop").value = S.smart.stopMin; $("smPause").checked = S.smart.autoPause; $("smAway").value = S.smart.awayMin; $("smFollow").checked = S.smart.followModel; $("smRevit").checked = S.smart.revit; $("smFollow").disabled = !S.smart.revit; document.querySelector(".legend .l-wait").hidden = !S.smart.revit;
+    $("rmEyes").checked = S.remind.eyes; $("rmEyeMin").value = S.remind.eyeMin; $("rmStretch").checked = S.remind.stretch; $("rmStretchMin").value = S.remind.stretchMin;
+    $("shLabel").value = S.shift.label; $("shStart").value = S.shift.start; $("shEnd").value = S.shift.end; $("shAuto").checked = S.shift.auto;
+    renderDays();
+  }
+  $("goal").addEventListener("change", e => { S.goal = clampNum(e.target.value, 10, 960, 300); e.target.value = S.goal; save(); render(true); });
+  $("minSess").addEventListener("change", e => { S.minSec = clampNum(e.target.value, 0, 600, 30); e.target.value = S.minSec; save(); });
+  $("shLabel").addEventListener("change", e => { S.shift.label = cleanText(e.target.value, 30).trim() || DEF_SHIFT.label; e.target.value = S.shift.label; save(); render(true); });
+  for (const k of ["shStart", "shEnd"]) $(k).addEventListener("change", e => {
+    const f = k === "shStart" ? "start" : "end";
+    if (isHM(e.target.value)) { S.shift[f] = e.target.value; save(); render(true); } else e.target.value = S.shift[f];
+  });
+  $("shAuto").addEventListener("change", e => { S.shift.auto = e.target.checked; save(); });
+
+  $("exportBtn").onclick = () => {
+    const data = JSON.stringify({...S, running:null});
+    const io = $("io"); io.hidden = false; io.value = data;
+    const fallback = () => { io.select(); toast("Select and copy the text below"); };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(data).then(() => toast("Backup copied"), fallback); else fallback();
+  };
+  $("importBtn").onclick = () => {
+    const io = $("io");
+    if (io.hidden || !io.value.trim()) { io.hidden = false; io.value = ""; io.focus(); toast("Paste your backup, then press Restore again"); return; }
+    try {
+      const parsed = sanitize(JSON.parse(io.value));
+      parsed.running = S.running;
+      S = parsed; save(); applySkin(); renderSkins(); fillSettings(); render(true);
+      io.value = ""; io.hidden = true; toast(`Restored ${S.sessions.length} sessions`);
+    } catch { toast("That backup isn't valid. Copy it again and retry."); }
+  };
+  function resetUI(){
+    const w = $("resetWrap"); w.replaceChildren();
+    const b = document.createElement("button"); b.className = "icon-btn"; b.textContent = "Erase all data";
+    b.onclick = () => {
+      w.replaceChildren();
+      const box = document.createElement("span"); box.className = "confirm"; box.textContent = "Erase everything?";
+      const yes = document.createElement("button"); yes.className = "icon-btn"; yes.textContent = "Erase";
+      const no = document.createElement("button"); no.className = "icon-btn"; no.textContent = "Keep";
+      yes.onclick = () => { const skin = S.skin, shift = S.shift; S = sanitize(null); S.skin = skin; S.shift = shift; save(); releaseWake(); render(true); toast("All data erased"); resetUI(); };
+      no.onclick = resetUI;
+      box.append(yes, no); w.append(box);
+    };
+    w.append(b);
+  }
+
+  // Sync across tabs
+  window.addEventListener("storage", e => { if (e.key === KEY) { S = sanitize(store.get()); applySkin(); renderSkins(); fillSettings(); render(true); } });
+
+  // One timer aligned to the second; keeps running while the widget is floating
+  function loop(){
+    if (document.visibilityState === "visible" || pipWin || videoMode || S.running || S.shift.auto) tick();
+    setTimeout(loop, 1000 - (Date.now() % 1000) + 5);
+  }
+
+  applySkin(); renderSkins(); fillSettings(); resetUI(); render(true); loop();
+
+  // ---------- Welcome (first run) and guide ----------
+  const isDesk = !!window.dfApp;
+  for (const e of document.querySelectorAll(".desk-only")) e.hidden = !isDesk;
+  for (const e of document.querySelectorAll(".web-only")) e.hidden = isDesk;
+  const wlSteps = [...document.querySelectorAll("#welcome .wl-step")];
+  let wlAt = 0;
+  const wlDays = new Set([1, 2, 3, 4, 5]);
+  function wlShow(i){
+    wlAt = i;
+    wlSteps.forEach((s, k) => s.hidden = k !== i);
+    document.querySelectorAll("#welcome .wl-steps i").forEach((d, k) => d.classList.toggle("on", k <= i));
+    $("wlBack").hidden = i === 0 || i === wlSteps.length - 1;
+    $("wlSkip").hidden = i >= wlSteps.length - 2;
+    $("wlNext").textContent = i === wlSteps.length - 2 ? "Finish" : i === wlSteps.length - 1 ? "Start using Deep Focus" : "Next";
+    const first = wlSteps[i].querySelector("input,select,button"); if (first && i) first.focus({preventScroll: true});
+  }
+  function wlDrawDays(){
+    const box = $("wlDays"); box.replaceChildren();
+    ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach((n, k) => {
+      const d = (k + 1) % 7, b = document.createElement("button");
+      b.type = "button"; b.textContent = n; b.setAttribute("aria-pressed", wlDays.has(d));
+      b.onclick = () => { wlDays.has(d) ? wlDays.delete(d) : wlDays.add(d); if (!wlDays.size) wlDays.add(d); wlDrawDays(); };
+      box.append(b);
+    });
+  }
+  function wlDrawSkins(){
+    const box = $("wlSkins"); box.replaceChildren();
+    for (const k of SKINS) {
+      const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-pressed", S.skin === k.id);
+      const i = document.createElement("i"); i.style.background = `linear-gradient(135deg, ${k.c[0]}, ${k.c[1]})`;
+      b.append(i, document.createTextNode(k.name));
+      b.onclick = () => { S.skin = k.id; applySkin(); renderSkins(); wlDrawSkins(); };
+      box.append(b);
+    }
+  }
+  function openWelcome(){
+    $("wlName").value = S.report.name || "";
+    $("wlStart").value = S.shift.start; $("wlEnd").value = S.shift.end;
+    wlDays.clear(); S.shift.days.forEach(d => wlDays.add(d));
+    const g = [120, 180, 240, 300, 360].reduce((a, b) => Math.abs(b - S.goal) < Math.abs(a - S.goal) ? b : a);
+    $("wlGoal").value = String(S.setup ? g : 240);
+    $("wlEyes").checked = S.remind.eyes; $("wlStretch").checked = S.remind.stretch;
+    $("wlAuto").checked = S.smart.autoFocus; $("wlRevit").checked = S.setup ? S.smart.revit : false;
+    $("wlSample").checked = !S.setup && !S.sessions.length;
+    wlDrawDays(); wlDrawSkins(); wlShow(0);
+    $("welcome").hidden = false; document.body.style.overflow = "hidden";
+  }
+  function wlApply(){
+    S.report.name = $("wlName").value.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60);
+    if (/^\d\d:\d\d$/.test($("wlStart").value)) S.shift.start = $("wlStart").value;
+    if (/^\d\d:\d\d$/.test($("wlEnd").value)) S.shift.end = $("wlEnd").value;
+    S.shift.days = [...wlDays].sort();
+    S.goal = Number($("wlGoal").value) || 240;
+    S.remind.eyes = $("wlEyes").checked; S.remind.stretch = $("wlStretch").checked;
+    if (isDesk) { S.smart.autoFocus = $("wlAuto").checked; S.smart.revit = $("wlRevit").checked; }
+    else S.smart.revit = false;                       // the web version can't see Revit
+    S.smart.followModel = S.smart.revit;
+    if (!isDesk && $("wlSample").checked && !S.sessions.length) seedExamples();
+    S.setup = true; save(); fillSettings(); render(true);
+  }
+  function closeWelcome(){ $("welcome").hidden = true; document.body.style.overflow = ""; if (location.hash === "#welcome") history.replaceState(null, "", location.pathname); }
+  $("wlForm").addEventListener("submit", e => {
+    e.preventDefault();
+    if (wlAt === wlSteps.length - 2) wlApply();
+    if (wlAt === wlSteps.length - 1) { closeWelcome(); toast(isDesk ? "Click the widget whenever you start focused work" : "Press Start whenever you begin focused work"); return; }
+    wlShow(wlAt + 1);
+  });
+  $("wlBack").onclick = () => wlShow(Math.max(0, wlAt - 1));
+  $("wlSkip").onclick = () => { S.setup = true; save(); closeWelcome(); };
+  $("rerunSetup").onclick = () => openWelcome();
+  const openGuide = () => { $("guide").hidden = false; document.body.style.overflow = "hidden"; $("gdClose").focus(); };
+  const closeGuide = () => { $("guide").hidden = true; document.body.style.overflow = ""; if (location.hash === "#guide") history.replaceState(null, "", location.pathname); };
+  $("guideBtn").onclick = openGuide; $("gdClose").onclick = closeGuide;
+  $("guide").addEventListener("click", e => { if (e.target.id === "guide") closeGuide(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("guide").hidden) closeGuide(); });
+  function routeHash(){
+    if (location.hash === "#guide") openGuide();
+    else if (location.hash === "#welcome") openWelcome();
+    else if (location.hash === "#settings") { const d = document.querySelector("details"); if (d) { d.open = true; setTimeout(() => d.scrollIntoView({block: "start"}), 100); } }
+  }
+  window.addEventListener("hashchange", routeHash);
+  if (!S.setup) openWelcome(); else routeHash();
+  if (location.hash === "#reminders") { const d = document.querySelector("details"); if (d) d.open = true; setTimeout(() => $("reminders").scrollIntoView({block: "start"}), 100); }
+  if (S.running) requestWake();
+})();
+</script>

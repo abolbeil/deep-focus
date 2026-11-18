@@ -1,0 +1,29 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: npm run check
+      - run: npm run package
+      - name: Release notes from CHANGELOG.md
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v v="$ver" '/^## /{p = index($0, "## " v) == 1; next} p' CHANGELOG.md > notes.md
+          printf '\n---\n**Install:** download the zip below, unzip it anywhere and run `DeepFocus.exe`. If Windows SmartScreen warns you, click *More info* → *Run anyway* (the app isn'"'"'t code-signed).\n' >> notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: notes.md
+          files: out/DeepFocus-Windows-x64-*.zip

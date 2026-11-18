@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Deep Focus</title>
+<style>
+/*TOKENS*/
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none;-webkit-user-select:none}
+body{font-family:var(--f-display);color:var(--fg);cursor:default}
+.w{
+  position:fixed;inset:5px;border-radius:16px;
+  background:color-mix(in srgb,var(--bg) 94%,transparent);
+  border:1px solid var(--line);
+  box-shadow:0 3px 10px #0000004d;
+  display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:1fr auto;
+  column-gap:10px;row-gap:7px;align-items:center;
+  padding:8px 12px 9px 9px;
+  transition:border-color .3s,box-shadow .3s;
+}
+.running .w{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok-glow),0 0 14px var(--ok-glow),0 3px 10px #0000004d}
+.waiting .w{border-color:var(--wait);box-shadow:0 0 0 1px var(--wait-glow),0 0 14px var(--wait-glow),0 3px 10px #0000004d}
+.waiting .sub{color:var(--wait)}
+.away .w{opacity:.75}
+.meeting .w{border-color:var(--meet);box-shadow:0 0 0 1px var(--meet-glow),0 0 14px var(--meet-glow),0 3px 10px #0000004d}
+.meeting .sub{color:var(--meet)}
+.losing .w{border-color:color-mix(in srgb,var(--bad) 55%,var(--line))}
+.btn{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:0;background:conic-gradient(var(--ok) calc(var(--p,0) * 1%),var(--line) 0);grid-row:1}
+.btn::before{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--bg2)}
+.btn.done{box-shadow:0 0 14px var(--ok-glow)}
+.btn::after{position:relative;content:"";border-left:12px solid var(--ok);border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:4px;filter:drop-shadow(0 0 4px var(--ok-glow))}
+.running .btn::after{border:0;width:12px;height:12px;border-radius:3px;background:var(--bad);margin:0;filter:drop-shadow(0 0 4px var(--bad-glow))}
+.info{min-width:0;display:flex;flex-direction:column;gap:3px}
+.clock{font:600 25px/1 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.sub{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden}
+.sub span{display:inline-block;white-space:nowrap}
+.sub.in{animation:subIn .35s ease-out}
+@keyframes subIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.sub span.mq{animation:marquee var(--mqt,6s) ease-in-out infinite alternate}
+@keyframes marquee{0%,18%{transform:translateX(0)}82%,100%{transform:translateX(var(--dx,0))}}
+.sub .dim{opacity:.7}
+.running .sub{color:var(--ok)}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-variant-numeric:tabular-nums}
+.now-t{font:600 13px var(--f-mono)}
+.lost{font:500 10px var(--f-mono);color:var(--bad)}
+.ok{font:500 10px var(--f-mono);color:var(--ok)}
+.lost.neutral{color:var(--fg);opacity:.85}
+.tl{grid-column:1 / -1;position:relative;height:6px;border-radius:999px;background:var(--track);box-shadow:inset 0 0 0 1px var(--line)}
+.seg{position:absolute;top:0;bottom:0;min-width:1.5px}
+.seg.ok{background:var(--ok);box-shadow:0 0 5px var(--ok),0 0 11px var(--ok-glow)}
+.seg.bad{background:var(--bad);box-shadow:0 0 5px var(--bad),0 0 10px var(--bad-glow)}
+.seg.idle{background:var(--idle)}
+.seg.int{background:var(--int);box-shadow:0 0 5px var(--int),0 0 11px var(--int-glow)}
+.seg.brk{background:var(--brk);box-shadow:0 0 5px var(--brk),0 0 11px var(--brk-glow)}
+.seg.wait{background:var(--wait);box-shadow:0 0 5px var(--wait),0 0 11px var(--wait-glow)}
+.seg.away{background:var(--away)}
+.seg.meet{background:var(--meet);box-shadow:0 0 5px var(--meet),0 0 11px var(--meet-glow)}
+.mt{color:var(--meet)}
+.seg.over{background:var(--over);box-shadow:0 0 5px var(--over),0 0 11px var(--over-glow)}
+.edge{position:absolute;top:-3px;bottom:-3px;border-left:1px dashed var(--muted)}
+.ot{color:var(--over)}
+.seg.first{border-radius:999px 0 0 999px}
+.seg.live{animation:flow 1.4s ease-in-out infinite}
+@keyframes flow{50%{filter:brightness(1.4)}}
+.now{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--fg);box-shadow:0 0 6px var(--fg)}
+.ct .w{border-style:dashed}
+.remind .w{border-color:var(--over);box-shadow:0 0 0 1px var(--over-glow),0 0 16px var(--over-glow),0 3px 10px #0000004d}
+.remind .sub{color:var(--over)}
+.asking .w{bottom:auto;height:76px}
+.ask{position:fixed;left:5px;right:5px;top:84px;bottom:5px;border-radius:14px;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--line);padding:8px 9px;display:flex;flex-direction:column;gap:7px;box-shadow:0 3px 10px #0000004d}
+.ask-h{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ask-h button{background:none;border:0;color:var(--muted);font:500 11px var(--f-display);cursor:pointer;padding:2px 4px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--line);background:var(--bg2);color:var(--fg);border-radius:999px;padding:4px 9px;font:500 11px var(--f-display);cursor:pointer;display:flex;align-items:center;gap:5px}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--int)}
+.chip.personal::before{background:var(--brk)}
+.chip.act::before{display:none}
+.chip.primary{background:var(--accent);color:var(--on);border-color:transparent}
+.chip:hover{border-color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="w" id="w">
+  <div class="btn" aria-hidden="true"></div>
+  <div class="info">
+    <div class="clock" id="clock">00:00</div>
+    <div class="sub" id="sub"><span id="subIn">Tap to focus</span></div>
+  </div>
+  <div class="side">
+    <div class="now-t" id="nowT">--:--</div>
+    <div class="ok" id="okT">0m</div>
+    <div class="lost" id="lostT">0m lost</div>
+  </div>
+  <div class="tl" id="tl"></div>
+</div>
+<div class="ask" id="ask" hidden><div class="ask-h"><span id="askT">Why did you stop?</span><button type="button" id="askSkip">Skip</button></div><div class="chips" id="askChips"></div></div>
+<script src="core.js"></script>
+<script>
+(() => {
+  "use strict";
+  const C = window.DFCore, api = window.dfApp;
+  const $ = id => document.getElementById(id);
+  const wasEmpty = (() => { try { return !localStorage.getItem(C.KEY); } catch { return false; } })();
+  let S = C.load();
+  if (C.closeStale(S, Date.now())) C.save(S);
+  if (C.repair(S, Date.now(), Date.now() - 14*C.DAY)) C.save(S);   // sessions never run through sleep/shutdown
+  let cfg = {clickThrough:false, locked:false, nudge:true, breaks:true};
+  let lastNudge = 0, breakFor = 0, nextBreak = 0, goalFor = 0, remind = null;
+
+  function applySkin(){ if (S.skin === "auto") document.documentElement.removeAttribute("data-skin"); else document.documentElement.setAttribute("data-skin", S.skin); }
+
+  let suppressUntil = 0, workStreak = 0, offStreak = 0, offSince = 0, lastAct = 0, awayNow = 0;
+  let projSeen = "", projSince = 0, projDone = "", linkKey = "", linkAcc = 0; const linkAsked = new Set(), followSnooze = {};
+  function toggle(){
+    if (S.running) { const at = Date.now(); C.stop(S); suppressUntil = at + 20*6e4; if (S.askStop) ask(at, "Why did you stop?"); } else { closeAsk(); C.start(S, C.defaultLabel(S)); }
+    workStreak = 0; offSince = 0; tick();
+  }
+
+  let lastBeatSave = 0;
+  // Facts about the current task: total, today, when it started, days worked
+  function taskStats(t, now, today){
+    const all = C.taskTime(S, t.id, now), day = C.taskTime(S, t.id, now, today, today + C.DAY);
+    let first = Infinity; const days = new Set();
+    for (const x of S.sessions) if (x.k === t.id) { first = Math.min(first, x.s); days.add(C.dayKey(x.s)); }
+    if (S.running && S.running.k === t.id) { first = Math.min(first, S.running.s); days.add(C.dayKey(S.running.s)); }
+    return {name: t.name, p: t.p || "", ms: all.ms, today: day.ms, first: Number.isFinite(first) ? first : null, days: days.size, lost: C.taskLost(S, t.id, now)};
+  }
+
+  // ----- Info line: scrolls long names and rotates task facts -----
+  let rotIdx = 0, rotUntil = 0, rotKey = "";
+  function rotItems(now, run, todayMs, task){
+    const goal = S.goal * 6e4, rest = goal - todayMs, items = [];
+    if (task) {
+      items.push(run ? task.name : `Ready: ${task.name}`);
+      if (task.p) items.push(`Model · ${task.p}`);
+      if (task.today >= 6e4) items.push(`Today on this task ${C.fmtDur(task.today)}`);
+      if (task.first) {
+        const d = new Date(task.first), isToday = C.startOfDay(task.first) === C.startOfDay(now);
+        items.push(isToday ? `Started today ${C.fmtTime(task.first)}` : `Since ${d.toLocaleDateString([], {day: "numeric", month: "short"})} · ${task.days} day${task.days === 1 ? "" : "s"}`);
+      }
+      if (todayMs >= 10*6e4 && task.today > 0) items.push(`${Math.round(Math.min(1, task.today / todayMs) * 100)}% of today's focus`);
+      return items;
+    }
+    if (!S.sessions.length && !run) return ["Click to start focusing", "Right-click for tasks and options", "Drag to move me anywhere"];
+    items.push(run ? (S.running.t || "Focusing") : "Focus today");
+    items.push(rest > 0 ? `${C.fmtDur(rest)} to today's ${C.fmtDur(goal)} goal` : "Today's goal reached ✓");
+    return items;
+  }
+  function rotate(now, run, todayMs, task){
+    const items = rotItems(now, run, todayMs, task);
+    const key = items[0] + "|" + run;
+    if (key !== rotKey) { rotKey = key; rotIdx = 0; rotUntil = now + 8000; }
+    else if (now >= rotUntil) { rotIdx = (rotIdx + 1) % items.length; rotUntil = now + (rotIdx === 0 ? 8000 : 3500); }
+    return items[Math.min(rotIdx, items.length - 1)];
+  }
+  function setSub(text){
+    const sub = $("sub"), el = $("subIn");
+    if (el.textContent === text) return;
+    const changedSlot = el.dataset.k !== String(rotIdx) + rotKey;
+    el.dataset.k = String(rotIdx) + rotKey;
+    el.classList.remove("mq"); el.style.removeProperty("--dx");
+    el.textContent = text;
+    if (changedSlot) { sub.classList.remove("in"); void sub.offsetWidth; sub.classList.add("in"); }
+    requestAnimationFrame(() => {
+      const over = el.scrollWidth - sub.clientWidth;
+      if (over > 3) { el.style.setProperty("--dx", `-${over + 4}px`); el.style.setProperty("--mqt", `${Math.max(3, over / 22).toFixed(1)}s`); el.classList.add("mq"); }
+    });
+  }
+
+  // Light tick every second (clock text only); full recalculation every 5 s or after any change
+  let cache = null, lastHeavy = 0, monPaused = false;
+  function tick(light){
+    const now = Date.now();
+    const heavy = !light || !cache || now - lastHeavy >= 5000;
+    if (heavy) {
+      if (C.autoCheck(S, now)) applySkin();
+      C.beat(S, now);
+      if (now - lastBeatSave > 15000) { lastBeatSave = now; C.save(S); }
+      const today = C.startOfDay(now);
+      const ctk = C.curTask(S);
+      cache = {todayMs: C.goalMs(S, today, today + C.DAY, now), info: C.shiftSegs(S, now),
+        task: ctk ? taskStats(ctk, now, today) : null};
+      lastHeavy = now;
+    }
+    const {todayMs, info, task} = cache;
+    const run = !!S.running;
+    document.body.classList.toggle("running", run);
+    const mtg = !!S.meetingNow;
+    document.body.classList.toggle("meeting", mtg);
+    document.body.classList.toggle("waiting", !mtg && !!S.waitNow);
+    document.body.classList.toggle("away", !!awayNow);
+    document.body.classList.toggle("losing", !run && !mtg && info.inShift);
+    const idleDur = ms => { const m = Math.floor(ms / 6e4); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
+    $("clock").textContent = mtg && !run ? C.fmtClock(now - S.meetingNow.s) : run ? C.fmtClock(now - S.running.s) : idleDur(todayMs);
+    // A fixed message for special states; otherwise rotate through useful info
+    let subTxt = mtg ? (run ? "Meeting · focus paused" : "Teams meeting") : S.waitNow ? `Revit ${WAITK[S.waitNow.k] || "busy"} · ${C.fmtClock(now - S.waitNow.s)}` : awayNow ? "Away" : monPaused ? "Monitoring paused" : null;
+    if (remind && now < remind.until) subTxt = `${remind.label} · ${Math.ceil((remind.until - now)/1000)}s`; else remind = null;
+    document.body.classList.toggle("remind", !!remind);
+    setSub(subTxt !== null ? subTxt : rotate(now, run, todayMs, task));
+    // Session goal ring around the button
+    const btn = document.querySelector(".btn"), sg = S.sessionGoal * 6e4;
+    const sp = run ? Math.min(100, (now - S.running.s) / sg * 100) : 0;
+    btn.style.setProperty("--p", sp.toFixed(1)); btn.classList.toggle("done", run && sp >= 100);
+    if (run && sp >= 100 && goalFor !== S.running.s) { goalFor = S.running.s; api?.notify("goal", `Session goal reached: ${S.sessionGoal} min of deep focus. Keep going, or take a short break.`); }
+    $("nowT").textContent = C.fmtTime(now);
+    if (!heavy) return;
+    const okT = $("okT"); okT.textContent = `${C.fmtDur(todayMs)} / ${C.fmtDur(S.goal*6e4)}`;
+    if (info.over > 0) { const o = document.createElement("span"); o.className = "ot"; o.textContent = " +" + C.fmtDur(info.over); okT.append(o); }
+    const lostT = $("lostT");
+    lostT.textContent = task ? `${C.fmtDur(task.ms)} total on task` : C.fmtDur(info.lost) + " lost";
+    lostT.classList.toggle("neutral", !!task);
+    document.querySelector(".side").title = [
+      task ? `Task "${task.name}": ${C.fmtDur(task.ms)} in total, ${C.fmtDur(task.today)} today, ${task.days} day${task.days === 1 ? "" : "s"} worked · ${C.fmtDur(task.lost)} paused between sessions` : "",
+      `Today: ${C.fmtDur(todayMs)} focus · ${C.fmtDur(info.lost)} lost · ${C.fmtDur(info.int)} interruptions · ${C.fmtDur(info.brk)} breaks · ${C.fmtDur(info.wait)} Revit waits · ${C.fmtDur(info.meet)} meetings · ${C.fmtDur(info.away)} away`
+    ].filter(Boolean).join("\n");
+    lostT.title = "Lost time" + (info.meet > 0 ? " · meetings" : "");
+    if (info.meet > 0 && !task) { const m = document.createElement("span"); m.className = "mt"; m.textContent = " · " + C.fmtDur(info.meet) + " mtg"; lostT.append(m); }
+    nudges(now, info, todayMs);
+    checkReminders(now);
+    backup(false);
+    const tl = $("tl"); tl.replaceChildren();
+    for (const g of info.segs) {
+      const el = document.createElement("span");
+      el.className = `seg ${g.type}${g.live ? " live" : ""}${g.s === info.A ? " first" : ""}`;
+      el.style.left = info.pct(g.s).toFixed(3) + "%";
+      el.style.width = (info.pct(g.e) - info.pct(g.s)).toFixed(3) + "%";
+      tl.append(el);
+    }
+    for (const t of [info.sh.a, info.sh.b]) if (t > info.A && t < info.B) { const ed = document.createElement("span"); ed.className = "edge"; ed.style.left = info.pct(t).toFixed(3) + "%"; tl.append(ed); }
+    if (info.inShift) { const n = document.createElement("span"); n.className = "now"; n.style.left = info.pct(now).toFixed(3) + "%"; tl.append(n); }
+    api?.status({
+      tasks: C.openTasks(S).slice(0, 15).map(t => ({id: t.id, name: t.name, p: t.p || ""})), cur: S.currentTask || "", task: run && S.running.k ? S.running.t : "",
+      running: run, skin: S.skin, goal: S.goal, sessionGoal: S.sessionGoal, remind: S.remind, smart: {autoFocus: S.smart.autoFocus, autoPause: S.smart.autoPause, askStop: S.askStop, followModel: S.smart.followModel, revit: S.smart.revit}, auto: S.shift.auto, meeting: mtg, manualMeeting: !!S.meetingNow?.manual, meetCount: !!S.meetCount,
+      tip: run ? `Focusing ${C.fmtClock(now - S.running.s)} · ${S.running.t || "Focus"}` : `Deep Focus · today ${C.fmtDur(todayMs)} · lost ${C.fmtDur(info.lost)}`
+    });
+  }
+
+  // ----- Meetings pause focus and resume it afterwards -----
+  let resumeAfter = null;
+  function meetingChange(active, manual){
+    const now = Date.now();
+    const before = !!S.meetingNow;
+    if (active && S.running && !before) { resumeAfter = {t: S.running.t, autoF: !!S.running.autoF}; C.stop(S, now); }
+    const changed = C.meeting(S, active, now, manual);
+    if (!active && before && !S.meetingNow && resumeAfter && !S.running) {
+      C.start(S, resumeAfter.t); if (resumeAfter.autoF) S.running.autoF = true;
+      api?.notify("auto", `Meeting over. Focus resumed${S.running.t ? ": " + S.running.t : ""}.`);
+    }
+    if (!S.meetingNow) resumeAfter = null;
+    if (changed || active) C.save(S);
+    workStreak = 0; offSince = 0;
+    tick();
+  }
+
+  function checkIn(seg, now){
+    const label = seg.r || (seg.type === "int" ? "Interruption" : "Break");
+    api?.notify("custom", `Still on "${label}"? ${C.fmtDur(now - seg.s)} so far.`);
+    if (cfg.clickThrough) return;
+    $("askT").textContent = `Still on "${label}"? ${C.fmtDur(now - seg.s)}`;
+    const box = $("askChips"); box.replaceChildren();
+    const mk = (text, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip act " + cls; b.textContent = text; b.addEventListener("pointerdown", e => e.stopPropagation()); b.onclick = () => { fn(); closeAsk(); tick(); }; box.append(b); };
+    mk("Start focus", "primary", () => { C.start(S, C.defaultLabel(S)); C.save(S); });
+    mk("Finished it", "", () => { C.addStop(S, Date.now(), {id: "end", label: "", cat: "work"}); C.save(S); });
+    mk("Still on it", "", () => { checkFor = 0; checkSnooze = Date.now() + 30*6e4; });
+    $("ask").hidden = false; document.body.classList.add("asking");
+    requestAnimationFrame(() => api?.expand(84 + $("ask").scrollHeight + 10));
+    clearTimeout(askTimer); askTimer = setTimeout(closeAsk, 120000);
+  }
+
+  // A short question under the widget with action chips: [[label, cls, fn], ...]
+  function askBox(title, chips, ms){
+    $("askT").textContent = title;
+    const box = $("askChips"); box.replaceChildren();
+    for (const [label, cls, fn] of chips) { const b = document.createElement("button"); b.type = "button"; b.className = "chip act " + cls; b.textContent = label; b.addEventListener("pointerdown", e => e.stopPropagation()); b.onclick = () => { fn(); closeAsk(); tick(); }; box.append(b); }
+    $("ask").hidden = false; document.body.classList.add("asking");
+    requestAnimationFrame(() => api?.expand(84 + $("ask").scrollHeight + 10));
+    clearTimeout(askTimer); askTimer = setTimeout(closeAsk, ms);
+  }
+  const short = (t, n) => t.length > n ? t.slice(0, n - 1) + "…" : t;
+  // ----- Tasks follow the Revit model you're working in -----
+  function useTask(t, msg){
+    S.currentTask = t.id;
+    if (S.running && S.running.k !== t.id) { const af = !!S.running.autoF; C.stop(S); C.start(S, ""); if (af) S.running.autoF = true; }
+    C.save(S); tick();
+    if (msg) api?.notify("auto", msg);
+  }
+  function followModel(pj, now){
+    if (!S.smart.followModel) return;
+    const cur = C.curTask(S);
+    if (cur && C.projMatch(cur.p, pj)) return;
+    const t = C.taskForProject(S, pj);
+    if (!t) return;
+    // No task, or a task that belongs to another model: switch straight away
+    if (!cur || cur.p) { useTask(t, `${pj} is in front: switched to "${t.name}"`); return; }
+    // The current task isn't linked to any model (general work): ask first
+    const k = pj.toLowerCase();
+    if (cfg.clickThrough || !$("ask").hidden || now < (followSnooze[k] || 0)) return;
+    askBox(`In ${short(pj, 28)}. Switch to "${short(t.name, 30)}"?`, [
+      ["Switch", "primary", () => useTask(t, "")],
+      [`Stay on "${short(cur.name, 22)}"`, "", () => { followSnooze[k] = Date.now() + 2*36e5; }]
+    ], 60000);
+  }
+  // After 10 min on an unlinked task inside one model, offer to link them (once per task)
+  function offerLink(pj, now, dt){
+    if (!S.smart.followModel || !S.running || !S.running.k) { linkKey = ""; return; }
+    const key = S.running.k + "|" + pj.toLowerCase();
+    if (key !== linkKey) { linkKey = key; linkAcc = 0; }
+    linkAcc += dt;
+    if (linkAcc < 10*6e4) return;
+    const cur = C.curTask(S);
+    if (!cur || cur.p || cur.id !== S.running.k || linkAsked.has(cur.id) || C.taskForProject(S, pj)) return;
+    if (cfg.clickThrough || !$("ask").hidden) return;
+    linkAsked.add(cur.id);
+    askBox(`Link "${short(cur.name, 30)}" to ${short(pj, 28)}?`, [
+      ["Link it", "primary", () => { const t = C.task(S, cur.id); if (t) { t.p = pj; C.save(S); api?.notify("auto", `"${t.name}" is linked to ${pj}. It becomes the current task whenever you work in that model.`); } }],
+      ["No", "", () => {}]
+    ], 60000);
+  }
+
+  // ----- Revit closed: crash or normal close -----
+  function logCrash(t, proj, k){
+    if (!C.addCrash(S, {t, p: proj, k})) return;
+    if (S.running && S.running.s < t) { C.stop(S, t); suppressUntil = Date.now() + 5*6e4; }
+    if (!S.meetingNow) C.addStop(S, t, C.CRASH_REASON);
+    C.save(S); tick();
+  }
+  function unlogCrash(t){
+    C.removeCrash(S, t);
+    S.stops = (S.stops || []).filter(x => !(x.r === "crash" && Math.abs(x.s - t) < 6e4));
+    C.save(S); tick();
+  }
+  api?.onRevitClosed(ev => {
+    if (!ev || !Number.isFinite(ev.t) || ev.kind === "normal") return;
+    const t = Math.min(ev.t, Date.now()), proj = typeof ev.proj === "string" ? ev.proj : "";
+    if (ev.kind === "crash") logCrash(t, proj, "crash");
+    if (cfg.clickThrough) return;
+    const crash = ev.kind === "crash";
+    $("askT").textContent = crash ? `Revit crashed at ${hm(t)}${proj ? " · " + proj : ""}` : `Revit closed at ${hm(t)}. Did it crash?`;
+    const box = $("askChips"); box.replaceChildren();
+    const mk = (text, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip act " + cls; b.textContent = text; b.addEventListener("pointerdown", e => e.stopPropagation()); b.onclick = () => { fn(); closeAsk(); tick(); }; box.append(b); };
+    if (crash) { mk("OK, logged", "primary", () => {}); mk("It was a normal close", "", () => unlogCrash(t)); }
+    else { mk("Yes, it crashed", "primary", () => logCrash(t, proj, "user")); mk("No, I closed it", "", () => {}); }
+    $("ask").hidden = false; document.body.classList.add("asking");
+    requestAnimationFrame(() => api?.expand(84 + $("ask").scrollHeight + 10));
+    clearTimeout(askTimer); askTimer = setTimeout(closeAsk, 300000);
+  });
+
+  // ----- Stop reasons: quick chips under the widget -----
+  let askAt = 0, askTimer = 0;
+  function ask(at, title){
+    if (cfg.clickThrough) return;
+    askAt = at; $("askT").textContent = title;
+    const box = $("askChips"); box.replaceChildren();
+    for (const r of S.reasons) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "chip " + r.cat; b.textContent = r.label;
+      b.addEventListener("pointerdown", e => e.stopPropagation());
+      b.onclick = () => { C.addStop(S, askAt, r); C.save(S); closeAsk(); tick(); };
+      box.append(b);
+    }
+    $("ask").hidden = false; document.body.classList.add("asking");
+    requestAnimationFrame(() => api?.expand(84 + $("ask").scrollHeight + 10));
+    clearTimeout(askTimer); askTimer = setTimeout(closeAsk, 20000);
+  }
+  function closeAsk(){
+    if ($("ask").hidden) return;
+    $("ask").hidden = true; document.body.classList.remove("asking"); clearTimeout(askTimer); api?.expand(0);
+  }
+  $("askSkip").onclick = closeAsk;
+  // Your own reminders (lunch, medicine, breaks...)
+  let rmCheck = 0;
+  function checkReminders(now){
+    if (now - rmCheck < 15000) return; rmCheck = now;
+    const due = C.dueReminders(S, now, {away: !!awayNow});
+    if (!due.length) return;
+    C.save(S);
+    const d = due[0], r = d.r, reason = r.logAs && S.reasons.find(x => x.id === r.logAs);
+    api?.notify("custom", r.text + (d.late ? ` (was due ${C.fmtTime(d.at)})` : ""));
+    if (cfg.clickThrough) return;
+    $("askT").textContent = r.text + (d.late ? ` · due ${C.fmtTime(d.at)}` : "");
+    const box = $("askChips"); box.replaceChildren();
+    const mk = (label, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip act " + cls; b.textContent = label; b.addEventListener("pointerdown", e => e.stopPropagation()); b.onclick = () => { fn(); closeAsk(); tick(); }; box.append(b); };
+    if (reason && S.running) mk(`Pause: ${reason.label}`, "primary", () => { const at = Date.now(); C.stop(S); suppressUntil = at + 20*6e4; C.addStop(S, at, reason); C.save(S); });
+    mk("Done", reason && S.running ? "" : "primary", () => {});
+    mk("Snooze 10 min", "", () => { const x = S.custom.find(y => y.id === r.id); if (x) { x.snooze = Date.now() + 10*6e4; C.save(S); } });
+    $("ask").hidden = false; document.body.classList.add("asking");
+    requestAnimationFrame(() => api?.expand(84 + $("ask").scrollHeight + 10));
+    clearTimeout(askTimer); askTimer = setTimeout(closeAsk, 120000);
+  }
+  $("ask").addEventListener("pointerdown", e => e.stopPropagation());
+  $("ask").addEventListener("contextmenu", e => e.stopPropagation());
+
+  // ----- Automatic tracking: away, app usage, Revit waits, auto-focus -----
+  const WAITK = {open:"opening", sync:"syncing", save:"saving", export:"exporting", busy:"busy"};
+  const CATN = {comms:"email & chat", web:"the browser", other:"other apps"};
+  const hm = t => C.fmtTime(t);
+  api?.onWait(wt => { if (wt && Number.isFinite(wt.s) && Number.isFinite(wt.e)) { C.addWait(S, wt); C.save(S); tick(); } });
+  api?.onActivity(a => {
+    if (!a || typeof a !== "object") return;
+    const now = Date.now();
+    monPaused = !!a.paused;
+    if (monPaused) {   // nothing is monitored: no apps, no Revit, no auto-focus
+      lastAct = now; awayNow = 0; workStreak = 0; offSince = 0;
+      if (S.waitNow) { S.waitNow = null; C.save(S); }
+      tick(); return;
+    }
+    const gap = lastAct ? now - lastAct : 0;
+    const dt = lastAct ? Math.min(15000, Math.max(0, gap)) : 0;
+    const mtg = !!S.meetingNow;
+    // The PC was asleep or the app was frozen: that time is away, and focus ends where it stopped
+    if (gap > 3*6e4) {
+      C.markAway(S, lastAct, now); workStreak = 0; offSince = 0;
+      if (S.running && !mtg) { C.stop(S, lastAct); api?.notify("auto", `Focus stopped at ${hm(lastAct)}: the PC was asleep or locked.`); }
+      C.save(S);
+    }
+    lastAct = now;
+    const recentInput = !Number.isFinite(a.idle) || a.idle < 90;
+    const away = Number.isFinite(a.awaySince) && a.awaySince > 0 && !mtg ? Math.min(a.awaySince, now) : 0;
+    if (!away && awayNow && S.askAway && now - awayNow >= 5*6e4 && !S.running && !mtg) { const sh = C.shiftOf(S, now); if (now > sh.a && awayNow < sh.b) ask(awayNow, `Away ${C.fmtDur(now - awayNow)}. What was it?`); }
+    awayNow = away;
+    let dirty = false;
+    // Away from the PC: record it, and pause focus after a while
+    if (away) {
+      C.markAway(S, away, now); dirty = true; workStreak = 0;
+      if (S.running && S.smart.autoPause && now - away >= S.smart.awayMin * 6e4) {
+        C.stop(S, away); offSince = 0;
+        api?.notify("auto", `Focus paused at ${hm(away)}: you were away. It restarts automatically when you're back at work.`);
+      }
+    }
+    // Where active time goes (category + Revit model)
+    const cat = typeof a.cat === "string" ? a.cat : "";
+    if (!away && cat && dt) { C.use(S, now, mtg ? "comms" : cat, cat === "design" ? String(a.proj || "") : "", dt); dirty = true; }
+    // Waiting on Revit: Revit's own events, or Revit not responding
+    const ev = a.ev && Number.isFinite(a.ev.s) ? a.ev : null;
+    if (ev || a.busy) {
+      if (!S.waitNow) { S.waitNow = {s: ev ? Math.min(ev.s, now) : now, k: ev ? ev.k : "busy", d: (ev && ev.d) || a.proj || ""}; dirty = true; }
+      else if (ev && S.waitNow.k === "busy") { S.waitNow.k = ev.k; S.waitNow.s = Math.min(S.waitNow.s, ev.s); S.waitNow.d = ev.d || S.waitNow.d; dirty = true; }
+    } else if (S.waitNow) {
+      const wt = S.waitNow; S.waitNow = null; dirty = true;
+      if (now - wt.s >= (wt.k === "busy" ? 20000 : 2000)) C.addWait(S, {s: wt.s, e: now, k: wt.k, d: wt.d});
+    }
+    // Follow the Revit model: the task linked to the model in front becomes current
+    const pj = !away && cat === "design" && S.smart.revit !== false ? String(a.proj || "") : "";
+    if (pj !== projSeen) { projSeen = pj; projSince = now; }
+    if (pj && !mtg) {
+      if (pj !== projDone && now - projSince >= 20e3) { projDone = pj; followModel(pj, now); }
+      offerLink(pj, now, dt);
+    }
+    // Auto-focus: start after steady work in design apps or documents, pause after time elsewhere
+    const work = cat === "design" || cat === "docs";
+    if (S.smart.autoFocus && !away && cat) {
+      if (!S.running) {
+        if (work && !mtg && recentInput && C.autoWindow(S, now)) { workStreak += dt; offStreak = 0; }
+        else { offStreak += dt; if (offStreak > 60e3) workStreak = 0; }
+        if (workStreak >= S.smart.startMin * 6e4 && now >= suppressUntil && !mtg && recentInput && C.autoWindow(S, now)) {
+          const since = now - workStreak;
+          const lt = S.smart.followModel && pj ? C.taskForProject(S, pj) : null, ct0 = C.curTask(S);
+          if (lt && (!ct0 || ct0.p)) S.currentTask = lt.id;
+          C.start(S, a.proj || C.defaultLabel(S)); S.running.s = since; S.running.autoF = true; C.save(S);
+          workStreak = 0; offSince = 0;
+          api?.notify("auto", `Focus started automatically${a.proj ? ": " + a.proj : ""} (counting from ${hm(since)}). Click the widget to stop.`);
+        }
+      } else if (S.running.autoF) {
+        if (!work && !(S.waitNow)) {
+          if (!offSince) offSince = now - dt;
+          if (now - offSince >= S.smart.stopMin * 6e4) {
+            const at = offSince; C.stop(S, at); offSince = 0; suppressUntil = now + 60e3;
+            api?.notify("auto", `Focus paused at ${hm(at)} after ${S.smart.stopMin} min in ${CATN[cat] || "other apps"}.`);
+          }
+        } else offSince = 0;
+      }
+    } else if (away) { workStreak = 0; }
+    if (dirty && now - lastBeatSave > 15000) { lastBeatSave = now; C.save(S); }
+    tick();
+  });
+
+  // ----- Smart nudges: lost time in shift, and breaks after long focus -----
+  let checkSnooze = 0, checkFor = 0;
+  function nudges(now, info, todayMs){
+    const last = info.segs[info.segs.length-1];
+    // Still on that interruption? Ask after 30 min (personal breaks: 45 min), then every 30 min
+    if (last && (last.type === "int" || last.type === "brk") && last.e >= now - 6e4 && !S.running && !S.meetingNow && $("ask").hidden && now >= checkSnooze) {
+      const limit = last.type === "int" ? 30*6e4 : 45*6e4;
+      if (now - last.s >= limit && checkFor !== last.s) {
+        checkFor = last.s;
+        checkIn(last, now);
+      }
+    }
+    if (cfg.nudge && info.inShift && !S.running && !S.meetingNow && !S.waitNow && !awayNow && last && last.type === "bad" && last.live) {
+      const lostRun = now - last.s;
+      if (lostRun >= 20*6e4 && now - lastNudge >= 30*6e4) {
+        lastNudge = now;
+        const rest = Math.max(0, S.goal*6e4 - todayMs);
+        api?.notify("nudge", `${C.fmtDur(lostRun)} without focus. ${rest ? C.fmtDur(rest) + " to go for today's goal." : ""} Click to start a session.`);
+      }
+    }
+    if (cfg.breaks && S.running && !S.meetingNow) {
+      if (breakFor !== S.running.s) { breakFor = S.running.s; nextBreak = S.running.s + 90*6e4; }
+      if (now >= nextBreak) {
+        nextBreak = now + 30*6e4;
+        api?.notify("break", `${C.fmtDur(now - S.running.s)} of deep focus. Stand up, look away from the screen for 5 minutes, then go again.`);
+      }
+    }
+  }
+
+  // ----- Pointer: click toggles, drag moves, right-click opens the menu -----
+  let down = null;
+  const w = $("w");
+  w.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    down = {x: e.screenX, y: e.screenY, moved: false};
+    w.setPointerCapture(e.pointerId);
+    if (!cfg.locked) api?.dragStart(e.screenX, e.screenY);
+  });
+  w.addEventListener("pointermove", e => {
+    if (!down) return;
+    if (!down.moved && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 4) down.moved = true;
+    if (down.moved && !cfg.locked) api?.dragMove(e.screenX, e.screenY);
+  });
+  w.addEventListener("pointerup", e => {
+    if (!down) return;
+    const moved = down.moved; down = null;
+    if (!cfg.locked) api?.dragEnd();
+    if (!moved) toggle();
+  });
+  w.addEventListener("contextmenu", e => { e.preventDefault(); api?.menu(); });
+
+  // While click-through is on, hold Ctrl over the widget to use it
+  document.addEventListener("mousemove", e => { if (cfg.clickThrough) api?.setInteractive(e.ctrlKey); });
+  document.addEventListener("mouseleave", () => { if (cfg.clickThrough) api?.setInteractive(false); });
+
+  // ----- Commands from the menu, tray and hotkeys -----
+  api?.onCmd(cmd => {
+    S = C.load();
+    if (cmd === "toggle") toggle();
+    else if (cmd && typeof cmd === "object") {
+      if (typeof cmd.skin === "string" && C.SKINS.includes(cmd.skin)) S.skin = cmd.skin;
+      if (Number.isFinite(cmd.goal)) S.goal = Math.min(960, Math.max(10, cmd.goal));
+      if (typeof cmd.auto === "boolean") S.shift.auto = cmd.auto;
+      if (typeof cmd.meetCount === "boolean") S.meetCount = cmd.meetCount;
+      if (Number.isFinite(cmd.sessionGoal)) S.sessionGoal = Math.min(240, Math.max(5, cmd.sessionGoal));
+      if ("task" in cmd) {
+        const id = cmd.task, t = id ? C.task(S, id) : null;
+        if (!id) { S.currentTask = null; }
+        else if (t && !t.done) {
+          S.currentTask = id;
+          if (S.running && S.running.k !== id) { C.stop(S); C.start(S, ""); api?.notify("auto", `Switched to "${t.name}"`); }
+          else if (!S.running && cmd.start) C.start(S, "");
+        }
+      }
+      if (cmd.reset === "history" || cmd.reset === "all") {
+        backup(true);                                   // safety copy of everything first
+        if (cmd.reset === "all") S = C.sanitize(null);
+        else {
+          const keep = C.sanitize(null);
+          for (const k of ["shift", "goal", "sessionGoal", "defName", "remind", "smart", "reasons", "custom", "askStop", "askAway", "reportBreaks", "skin", "minSec", "meetCount", "mini"]) keep[k] = S[k];
+          keep.report = {name: S.report.name, manager: S.report.manager, from: "", notes: {}};
+          for (const r of keep.custom) { r.last = 0; r.snooze = 0; }
+          S = keep;
+        }
+        C.save(S); applySkin(); closeAsk();
+        cache = null; resumeAfter = null; workStreak = 0; offSince = 0; awayNow = 0; suppressUntil = 0;
+        api?.notify("auto", cmd.reset === "all" ? "Fresh start: everything erased. A backup was saved first." : "Fresh start: history erased, your settings kept. A backup was saved first.");
+      }
+      if (cmd.crash === true) { logCrash(Date.now(), "", "user"); api?.notify("auto", "Revit crash logged. Time until you start again counts as \"Revit crash\"."); }
+      if (cmd.finish) {
+        const id = typeof cmd.finish === "string" ? cmd.finish : S.currentTask;
+        const r = id ? C.finishTask(S, id, Date.now(), X => C.stop(X)) : null;
+        if (r) { suppressUntil = Date.now() + 2*6e4; api?.notify("auto", `Finished "${r.task.name}" · ${C.fmtDur(r.total)} total.${r.next ? ` Next: ${r.next.name}` : " No tasks left."}`); }
+      }
+      if ("link" in cmd) {
+        const t = C.curTask(S), p = typeof cmd.link === "string" ? cmd.link.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60) : "";
+        if (t) { t.p = p; projDone = ""; api?.notify("auto", p ? `"${t.name}" is linked to ${p}.` : `"${t.name}" is no longer linked to a model.`); }
+      }
+      if (typeof cmd.askStop === "boolean") S.askStop = cmd.askStop;
+      if (cmd.smart && typeof cmd.smart === "object") {
+        if (typeof cmd.smart.autoFocus === "boolean") S.smart.autoFocus = cmd.smart.autoFocus;
+        if (typeof cmd.smart.autoPause === "boolean") S.smart.autoPause = cmd.smart.autoPause;
+        if (typeof cmd.smart.followModel === "boolean") S.smart.followModel = cmd.smart.followModel;
+        if (typeof cmd.smart.revit === "boolean") S.smart.revit = cmd.smart.revit;
+      }
+      if (cmd.remind && typeof cmd.remind === "object") {
+        const r = cmd.remind;
+        if (typeof r.eyes === "boolean") S.remind.eyes = r.eyes;
+        if (typeof r.stretch === "boolean") S.remind.stretch = r.stretch;
+        if (Number.isFinite(r.stretchMin)) S.remind.stretchMin = Math.min(180, Math.max(15, r.stretchMin));
+        if (Number.isFinite(r.eyeMin)) S.remind.eyeMin = Math.min(60, Math.max(10, r.eyeMin));
+      }
+      if (typeof cmd.meeting === "boolean") { meetingChange(cmd.meeting, true); }
+      C.save(S); applySkin(); tick();
+    }
+  });
+  api?.onRemind(r => { if (r && typeof r.label === "string") { remind = {label: r.label.slice(0, 40), until: Date.now() + Math.min(60, Math.max(5, Number(r.secs) || 20)) * 1000}; tick(); } });
+  api?.onMeeting(m => { S = C.load(); meetingChange(!!m?.active, false); });
+  api?.onCfg(c => { cfg = {clickThrough: !!c.clickThrough, locked: !!c.locked, nudge: c.nudge !== false, breaks: c.breaks !== false}; document.body.classList.toggle("ct", cfg.clickThrough); });
+
+  window.addEventListener("storage", e => { if (e.key === C.KEY) { S = C.load(); applySkin(); tick(); } });
+
+  // Backups: a dated JSON file in Documents\Deep Focus\Backups, refreshed every 30 min and on quit
+  let lastBackup = 0;
+  function backup(force){
+    const now = Date.now();
+    if (!force && now - lastBackup < 30*6e4) return;
+    lastBackup = now;
+    try { api?.backup(JSON.stringify({...S, running: S.running})); } catch {}
+  }
+  api?.onRestore(text => {
+    try {
+      const raw = JSON.parse(text);
+      if (!raw || typeof raw !== "object" || !Array.isArray(raw.sessions)) throw 0;
+      S = C.sanitize(raw); C.save(S); applySkin(); tick(); backup(true);
+      api?.notify("auto", `Restored ${S.sessions.length} sessions and ${S.tasks.length} tasks.`);
+    } catch { api?.notify("auto", "That file isn't a Deep Focus backup."); }
+  });
+  if (wasEmpty) setTimeout(() => api?.fresh(), 1500);          // offers a backup, then opens the welcome
+  else if (!S.setup) setTimeout(() => api?.openDashboard(), 1500);
+  setTimeout(() => backup(true), 60e3);
+  window.addEventListener("beforeunload", () => { C.beat(S, Date.now()); C.save(S); backup(true); });
+  function loop(){ tick(true); setTimeout(loop, 1000 - (Date.now() % 1000) + 5); }
+  applySkin(); loop();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.0.0 (2026-11-18)
+
+First public release.
+
+- Always-on-top widget: click to start and stop, drag to move, right-click menu, tray icon, keyboard shortcuts.
+- Welcome setup on first run: working hours, daily goal, theme, reminders, Revit.
+- Day bar with focus, overtime, meetings, interruptions, breaks, waits, away and untracked time.
+- Automatic start and pause from app activity; idle and lock detection.
+- Teams, Zoom, Webex and browser call detection.
+- Tasks with running totals, session logs, and finish or reopen.
+- Stop reasons with sensible caps, so a forgotten reason never eats the afternoon.
+- Reports for any day, week, month or date range, as PDF, CSV or a copied summary.
+- Coach with pace to goal, best focus hours and tips.
+- Reminders: 20-20-20 eye breaks, stretches, long-focus breaks and custom reminders.
+- Revit (optional): wait detection, crash detection from journals, tasks linked to models, optional pyRevit extension.
+- Daily backups, restore, and start fresh.
+- Six themes, light and dark. Quick guide in the dashboard.
+- Browser version with the dashboard, tasks and reports.

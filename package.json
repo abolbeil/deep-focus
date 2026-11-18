@@ -1,0 +1,38 @@
+{
+  "name": "deep-focus",
+  "productName": "Deep Focus",
+  "version": "1.0.0",
+  "description": "A small always-on-top focus tracker for Windows. Free, private and offline.",
+  "license": "MIT",
+  "author": "abolbeil",
+  "homepage": "https://github.com/abolbeil/deep-focus#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abolbeil/deep-focus.git"
+  },
+  "bugs": {
+    "url": "https://github.com/abolbeil/deep-focus/issues"
+  },
+  "keywords": ["focus", "productivity", "time-tracking", "widget", "deep-work", "pomodoro", "revit", "electron", "windows"],
+  "private": true,
+  "main": "out/app/main.js",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "node scripts/build.js && electron out/app",
+    "package": "node scripts/build.js && node scripts/package-win.js",
+    "check": "node scripts/check.js"
+  },
+  "dependencies": {
+    "koffi": "2.9.0"
+  },
+  "devDependencies": {
+    "@electron/get": "^3.1.0",
+    "archiver": "^7.0.1",
+    "electron": "33.2.1",
+    "extract-zip": "^2.0.1",
+    "resedit": "^2.0.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
