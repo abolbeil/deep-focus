@@ -6,10 +6,11 @@ const path = require("path");
 const os = require("os");
 
 let api = null;
+let loadError = "";
 function load() {
   if (api !== null) return api;
   api = false;
-  if (process.platform !== "win32") return api;
+  if (process.platform !== "win32") { loadError = "not Windows"; return api; }
   try {
     const koffi = require("koffi");
     const user32 = koffi.load("user32.dll");
@@ -33,7 +34,7 @@ function load() {
       CloseHandle: kernel32.func("bool CloseHandle(void *h)"),
       address: koffi.address
     };
-  } catch { api = false; }
+  } catch (e) { api = false; loadError = String(e && e.message || e).slice(0, 300); }
   return api;
 }
 
@@ -137,4 +138,4 @@ function sample(opts) {
   }
 }
 
-module.exports = { sample, revitProject, classify, available: () => !!load() };
+module.exports = { sample, revitProject, classify, available: () => !!load(), loadError: () => loadError };

@@ -17,6 +17,8 @@ const APP = path.join(OUT, "app");
 const DIST = path.join(OUT, "DeepFocus");
 const pkg = require(path.join(ROOT, "package.json"));
 const electronVersion = require("electron/package.json").version;
+// --test-kit adds shortcuts for local testing: a separate test profile and a detailed log
+const TEST_KIT = process.argv.includes("--test-kit");
 
 function setExeResources(exePath) {
   const exe = ResEdit.NtExecutable.from(fs.readFileSync(exePath), { ignoreCert: true });
@@ -64,8 +66,13 @@ function zipFolder(dir, file) {
   fs.copyFileSync(path.join(ROOT, "LICENSE"), path.join(DIST, "LICENSE.txt"));
   fs.renameSync(path.join(DIST, "LICENSE"), path.join(DIST, "LICENSE.electron.txt"));
   setExeResources(path.join(DIST, "DeepFocus.exe"));
+  if (TEST_KIT) {
+    const cmd = (name, args) => fs.writeFileSync(path.join(DIST, name), `@echo off\r\nstart "" "%~dp0DeepFocus.exe" ${args}\r\n`);
+    cmd("1 - Try as a new user (test data).cmd", "--profile=test --verbose");
+    cmd("2 - Run with my real data (debug log).cmd", "--verbose");
+  }
 
-  const file = path.join(OUT, `DeepFocus-Windows-x64-v${pkg.version}.zip`);
+  const file = path.join(OUT, TEST_KIT ? `DeepFocus-TestKit-v${pkg.version}.zip` : `DeepFocus-Windows-x64-v${pkg.version}.zip`);
   fs.rmSync(file, { force: true });
   await zipFolder(DIST, file);
   console.log(`Packaged ${path.relative(ROOT, file)} (${(fs.statSync(file).size / 1048576).toFixed(1)} MB)`);

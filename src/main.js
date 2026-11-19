@@ -5,6 +5,58 @@ const monitor = require("./monitor.js");
 const path = require("path");
 const fs = require("fs");
 
+// ---------- Command line ----------
+//   --profile=NAME  keep a separate set of data (e.g. for testing), runs beside the normal app
+//   --verbose       detailed log, and Ctrl+Shift+I opens developer tools
+const ARG = n => process.argv.find(a => a === `--${n}` || a.startsWith(`--${n}=`));
+const PROFILE = (() => { const a = ARG("profile"); return (a && a.includes("=") ? a.split("=")[1] : "").replace(/[^\w-]/g, "").slice(0, 20); })();
+const DEBUG = !!ARG("verbose");
+if (PROFILE) app.setPath("userData", `${app.getPath("userData")} (${PROFILE})`);
+
+// ---------- Log: %APPDATA%\Deep Focus\logs\deepfocus.log (1 MB, one old file kept) ----------
+const LOG_DIR = () => path.join(app.getPath("userData"), "logs");
+function log(level, ...parts) {
+  if (level === "debug" && !DEBUG) return;
+  const text = parts.map(p => p instanceof Error ? (p.stack || p.message) : typeof p === "string" ? p : (() => { try { return JSON.stringify(p); } catch { return String(p); } })()).join(" ");
+  const line = `${new Date().toISOString()} ${level.toUpperCase().padEnd(5)} ${text}`.slice(0, 4000);
+  try {
+    fs.mkdirSync(LOG_DIR(), { recursive: true });
+    const f = path.join(LOG_DIR(), "deepfocus.log");
+    try { if (fs.statSync(f).size > 1e6) fs.renameSync(f, path.join(LOG_DIR(), "deepfocus.old.log")); } catch {}
+    fs.appendFileSync(f, line + "\n");
+  } catch {}
+  if (DEBUG) console.log(line);
+}
+process.on("uncaughtException", e => log("error", "Uncaught:", e));
+process.on("unhandledRejection", e => log("error", "Unhandled promise:", e));
+// Page errors, crashes and hangs go to the log too
+function watchContents(win, name) {
+  const wc = win.webContents;
+  wc.on("console-message", (_e, level, message, line, source) => {
+    if (level >= 2 || DEBUG) log(level >= 3 ? "error" : level === 2 ? "warn" : "debug", `[${name}] ${message} (${path.basename(String(source || ""))}:${line})`);
+  });
+  wc.on("render-process-gone", (_e, d) => log("error", `[${name}] page crashed: ${d.reason} (code ${d.exitCode})`));
+  wc.on("unresponsive", () => log("warn", `[${name}] not responding`));
+  wc.on("responsive", () => log("info", `[${name}] responding again`));
+  wc.on("preload-error", (_e, _p, err) => log("error", `[${name}] preload error:`, err));
+  wc.on("did-fail-load", (_e, code, desc, url) => { if (code !== -3) log("error", `[${name}] failed to load ${path.basename(url || "")}: ${desc} (${code})`); });
+  if (DEBUG) wc.on("before-input-event", (_e, i) => { if (i.type === "keyDown" && i.control && i.shift && i.key.toLowerCase() === "i") wc.openDevTools({ mode: "detach" }); });
+}
+function diagnostics() {
+  const os = require("os");
+  return [
+    `Deep Focus ${app.getVersion()}${PROFILE ? ` (profile: ${PROFILE})` : ""}${DEBUG ? " [verbose]" : ""}`,
+    `Windows ${os.release()} ${process.arch} · Electron ${process.versions.electron}`,
+    `App tracking: ${monitor.available() ? "on" : "off" + (monitor.loadError() ? ` (${monitor.loadError()})` : "")}`,
+    `Revit features: ${revitOn() ? "on" : "off"} · Revit waits: ${cfg.revitChecks ? "on" : "off"} · pyRevit link: ${revitLinkInstalled() ? "installed" : "not installed"}`,
+    `Call detection: ${cfg.teams ? "on" : "off"}${inCall ? " (in a call)" : ""} · Monitoring paused: ${monitoringPaused() ? "yes" : "no"}`,
+    `Widget: size ${cfg.size}, pinned ${cfg.pinned}, click-through ${cfg.clickThrough}, taskbar ${cfg.taskbar}`,
+    `Running: ${status.running ? "yes" : "no"} · Open tasks: ${status.tasks.length} · CPU ${ownCpu.toFixed(1)}% · ${Math.round(ownMem)} MB`,
+    `Data: ${app.getPath("userData")}`,
+    `Log: ${path.join(LOG_DIR(), "deepfocus.log")}`
+  ].join("\n");
+}
+
 // ---------- Single instance ----------
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
@@ -92,6 +144,7 @@ function createWidget() {
     backgroundColor: "#00000000", title: "Deep Focus", icon: ICON,
     webPreferences: { ...secureWebPrefs(), backgroundThrottling: false }
   });
+  watchContents(widget, "widget");
   widget.setMenu(null);
   applyPinned();
   widget.setOpacity(cfg.opacity);
@@ -119,6 +172,7 @@ function openDashboard(hash) {
     backgroundColor: "#0f0d17",
     webPreferences: secureWebPrefs()
   });
+  watchContents(dash, "dashboard");
   dash.setMenu(null);
   dash.loadFile(path.join(__dirname, "index.html"), hash ? { hash } : undefined);
   dash.once("ready-to-show", () => dash.show());
@@ -133,6 +187,7 @@ function openReport() {
     backgroundColor: "#0f0d17",
     webPreferences: secureWebPrefs()
   });
+  watchContents(reportWin, "report");
   reportWin.setMenu(null);
   reportWin.loadFile(path.join(__dirname, "report.html"));
   reportWin.once("ready-to-show", () => reportWin.show());
@@ -274,6 +329,7 @@ function pendingRevit() {
   return best;
 }
 const revitOn = () => status.smart?.revit !== false;
+let sampleN = 0;
 function readRevitLog() {
   if (!revitOn()) return;
   if (monitoringPaused()) return;
@@ -322,6 +378,7 @@ function pushActivity() {
   if (cfg.pausedUntil && now >= cfg.pausedUntil) resumeMonitoring();
   if (monitoringPaused()) { widget?.webContents.send("df:activity", { paused: true }); return; }
   const s = monitor.sample({ revitChecks: cfg.revitChecks && revitOn() });
+  if (DEBUG && ++sampleN % 12 === 1) log("debug", "sample", { cat: s.cat, proj: s.proj, revitFront: s.revitFront, revitBusy: s.revitBusy, cpu: s.revitCpu });
   if (s.proj) lastRevitProj = s.proj;
   lastSample = s;
   let idle = 0; try { idle = powerMonitor.getSystemIdleTime(); } catch {}
@@ -380,14 +437,16 @@ async function installRevitLink() {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.rmSync(dest, { recursive: true, force: true });          // remove old hook files too
     fs.cpSync(src, dest, { recursive: true, force: true });
+    log("info", `pyRevit link installed to ${dest}`);
     dialog.showMessageBox({ type: "info", title: "Revit link installed", message: "Revit link installed.", detail: "In Revit, click pyRevit > Reload (or restart Revit). Then use Deep Focus > Check Link to confirm." });
   } catch (e) {
+    log("error", "pyRevit link install failed:", e);
     dialog.showMessageBox({ type: "error", title: "Couldn't install", message: "Couldn't copy the extension.", detail: String(e && e.message || e) + "\n\nYou can copy the DeepFocus.extension folder from the Deep Focus download into your pyRevit extensions folder manually." });
   }
 }
 
 // ---------- Backups (Documents\Deep Focus\Backups) ----------
-const backupDir = () => path.join(app.getPath("documents"), "Deep Focus", "Backups");
+const backupDir = () => path.join(app.getPath("documents"), "Deep Focus", PROFILE ? `Backups (${PROFILE})` : "Backups");
 function listBackups() {
   try { return fs.readdirSync(backupDir()).filter(f => /^deepfocus-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort(); } catch { return []; }
 }
@@ -401,22 +460,24 @@ ipcMain.on("df:backup", (e, text) => {
     fs.writeFileSync(tmp, text, "utf8"); fs.renameSync(tmp, path.join(dir, name));
     const all = listBackups();
     for (const f of all.slice(0, Math.max(0, all.length - 30))) { try { fs.unlinkSync(path.join(dir, f)); } catch {} }
-  } catch {}
+    log("debug", `Backup saved: ${name}`);
+  } catch (err) { log("error", "Backup failed:", err); }
 });
 function restoreFile(file) {
   try {
     const text = fs.readFileSync(file, "utf8");
     JSON.parse(text);
     widget?.webContents.send("df:restore", text);
-  } catch { dialog.showMessageBox({ type: "error", title: "Restore", message: "That file couldn't be read as a Deep Focus backup." }); }
+    log("info", `Restored from ${path.basename(file)}`);
+  } catch (err) { log("error", `Restore from ${path.basename(file)} failed:`, err); dialog.showMessageBox({ type: "error", title: "Restore", message: "That file couldn't be read as a Deep Focus backup." }); }
 }
 async function startFresh() {
   const r = await dialog.showMessageBox({ type: "warning", title: "Start fresh",
     buttons: ["Erase history, keep settings", "Erase everything", "Cancel"], defaultId: 2, cancelId: 2,
     message: "Start Deep Focus fresh?",
     detail: "Erase history removes sessions, tasks, meetings, Revit waits, crashes and report notes, and keeps your shift, goals, reminders, stop reasons and theme.\n\nA full backup is saved first to Documents\\Deep Focus\\Backups, so you can restore it later." });
-  if (r.response === 0) sendCmd({ reset: "history" });
-  else if (r.response === 1) sendCmd({ reset: "all" });
+  if (r.response === 0) { sendCmd({ reset: "history" }); log("info", "Start fresh: history erased"); }
+  else if (r.response === 1) { sendCmd({ reset: "all" }); log("info", "Start fresh: everything erased"); }
 }
 async function restoreFromBackup() {
   const r = await dialog.showOpenDialog({ title: "Restore Deep Focus backup", defaultPath: backupDir(), filters: [{ name: "Deep Focus backup", extensions: ["json"] }], properties: ["openFile"] });
@@ -469,6 +530,7 @@ function readTail(file, size, n) {
 function reportRevitClose(file, st, kind, t) {
   st.reported = true;
   let dmp = false; try { dmp = fs.readdirSync(path.dirname(file)).some(f => f.startsWith(path.basename(file, ".txt") + ".") && f.endsWith(".dmp")); } catch {}
+  log("info", `Revit closed: ${kind}${dmp ? " (crash dump found)" : ""} · journal ${path.basename(file)}`);
   widget?.webContents.send("df:revit-closed", { kind, t, proj: lastRevitProj, dmp, journal: path.basename(file) });
   if (kind !== "normal" && Notification.isSupported()) {
     const when = new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -522,7 +584,7 @@ async function removeRevitLink() {
     message: "Close Revit first, then click Remove.", detail: "This deletes the Deep Focus link from pyRevit:\n" + dest + "\n\nRevit waits are still detected automatically from outside Revit." });
   if (r.response !== 0) return;
   try { fs.rmSync(dest, { recursive: true, force: true }); dialog.showMessageBox({ type: "info", title: "Removed", message: "pyRevit link removed.", detail: "Restart Revit so it's fully unloaded." }); }
-  catch (e) { dialog.showMessageBox({ type: "error", title: "Couldn't remove", message: "Close Revit and try again.", detail: String(e && e.message || e) }); }
+  catch (e) { log("error", "pyRevit link removal failed:", e); dialog.showMessageBox({ type: "error", title: "Couldn't remove", message: "Close Revit and try again.", detail: String(e && e.message || e) }); }
   rebuildTray();
 }
 
@@ -706,6 +768,18 @@ function menuTemplate(fromTray) {
     { label: "Launch at Windows startup", type: "checkbox", checked: startup, click: i => app.setLoginItemSettings({ openAtLogin: i.checked, path: process.execPath }) },
     { type: "separator" },
     { label: "Quick guide…", click: () => openDashboard("guide") },
+    { label: "Troubleshooting", submenu: [
+      { label: "Copy diagnostics", sublabel: "Paste them into a bug report", click: () => { clipboard.writeText(diagnostics()); log("info", "Diagnostics copied"); } },
+      { label: "Open log folder", click: () => { fs.mkdirSync(LOG_DIR(), { recursive: true }); shell.openPath(LOG_DIR()); } },
+      ...(DEBUG ? [
+        { type: "separator" },
+        { label: "Developer tools: widget", click: () => widget?.webContents.openDevTools({ mode: "detach" }) },
+        { label: "Developer tools: dashboard", enabled: !!(dash && !dash.isDestroyed()), click: () => dash?.webContents.openDevTools({ mode: "detach" }) },
+        { label: "Reload widget", click: () => widget?.webContents.reload() }
+      ] : []),
+      { type: "separator" },
+      { label: "Report a problem on GitHub…", click: () => { clipboard.writeText(diagnostics()); shell.openExternal(REPO_URL + "/issues/new?template=bug_report.yml"); } }
+    ] },
     { label: "About Deep Focus…", click: showAbout },
     { type: "separator" },
     fromTray
@@ -729,7 +803,7 @@ const curTaskName = () => (status.tasks.find(t => t.id === status.cur) || {}).na
 function rebuildTray() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate(menuTemplate(true)));
-  tray.setToolTip(status.tip || "Deep Focus");
+  tray.setToolTip((PROFILE ? `[${PROFILE}] ` : "") + (status.tip || "Deep Focus"));
 }
 
 // ---------- IPC (validated; widget-only actions check the sender) ----------
@@ -792,7 +866,7 @@ ipcMain.on("df:status", (e, s) => {
   if (!fromWidget(e) || !s || typeof s !== "object") return;
   const changed = s.running !== status.running || s.skin !== status.skin || s.goal !== status.goal || s.auto !== status.auto || s.meeting !== status.meeting || s.manualMeeting !== status.manualMeeting || s.meetCount !== status.meetCount || s.cur !== status.cur || s.task !== status.task || JSON.stringify(s.tasks) !== JSON.stringify(status.tasks) || s.sessionGoal !== status.sessionGoal || JSON.stringify(s.remind) !== JSON.stringify(status.remind) || JSON.stringify(s.smart) !== JSON.stringify(status.smart);
   status = { running: !!s.running, skin: String(s.skin), goal: Number(s.goal) || 300, auto: !!s.auto, meeting: !!s.meeting, manualMeeting: !!s.manualMeeting, meetCount: !!s.meetCount, sessionGoal: Number(s.sessionGoal) || 50, remind: { eyes: !!s.remind?.eyes, eyeMin: Number(s.remind?.eyeMin) || 20, stretch: !!s.remind?.stretch, stretchMin: Number(s.remind?.stretchMin) || 60 }, smart: { autoFocus: !!s.smart?.autoFocus, autoPause: !!s.smart?.autoPause, askStop: !!s.smart?.askStop, followModel: !!s.smart?.followModel, revit: s.smart?.revit !== false }, tasks: Array.isArray(s.tasks) ? s.tasks : [], cur: String(s.cur || ""), lastDone: s.lastDone && s.lastDone.id ? s.lastDone : null, task: String(s.task || ""), tip: String(s.tip || "") };
-  if (tray && status.tip !== lastTip) { tray.setToolTip(status.tip); lastTip = status.tip; }
+  if (tray && status.tip !== lastTip) { tray.setToolTip((PROFILE ? `[${PROFILE}] ` : "") + status.tip); lastTip = status.tip; }
   if (changed) rebuildTray();
 });
 ipcMain.on("df:notify", (e, kind, text) => {
@@ -816,6 +890,9 @@ app.on("web-contents-created", (_e, wc) => {
 app.on("second-instance", () => showWidget());
 
 app.whenReady().then(() => {
+  log("info", `Deep Focus ${app.getVersion()} starting${PROFILE ? ` · profile ${PROFILE}` : ""}${DEBUG ? " · verbose" : ""} · Windows ${require("os").release()} · Electron ${process.versions.electron}`);
+  log("info", `App tracking: ${monitor.available() ? "available" : "not available" + (monitor.loadError() ? ` (${monitor.loadError()})` : "")}`);
+  app.on("before-quit", () => log("info", "Quitting"));
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   session.defaultSession.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|devtools|data|blob):/i.test(d.url) }));
