@@ -1,7 +1,7 @@
 {
   "name": "deep-focus",
   "productName": "Deep Focus",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A small always-on-top focus tracker for Windows. Free, private and offline.",
   "license": "MIT",
   "author": "abolbeil",

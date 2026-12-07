@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 (2026-12-07)
+
+- "Launch at Windows startup": an entry left pointing at a missing Deep Focus.exe, or into another Windows
+  user's profile (for example after that account was deleted), is removed at start.
+- Build and release workflows: actions pinned to exact commits.
+
 ## 1.0.0 (2026-11-18)
 
 First public release.

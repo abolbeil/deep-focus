@@ -889,7 +889,31 @@ app.on("web-contents-created", (_e, wc) => {
 // ---------- Lifecycle ----------
 app.on("second-instance", () => showWidget());
 
+// 1.0.1: a "Launch at Windows startup" entry left pointing at a missing Deep Focus.exe, or into another
+// Windows user's profile (for example after that account was deleted), is removed at every start.
+function otherUsersProfile(p) {
+  try {
+    const me = path.resolve(process.env.USERPROFILE || require("os").homedir()).toLowerCase();
+    const users = path.dirname(me);
+    const t = path.resolve(String(p)).toLowerCase();
+    if (!t.startsWith(users + path.sep)) return false;
+    return !(t === me || t.startsWith(me + path.sep));
+  } catch { return false; }
+}
+function repairLoginItems() {
+  if (process.platform !== "win32") return;
+  try {
+    for (const it of app.getLoginItemSettings().launchItems || []) {
+      if (it.path && (!fs.existsSync(it.path) || otherUsersProfile(it.path))) {
+        app.setLoginItemSettings({ openAtLogin: false, path: it.path, name: it.name });
+        log("info", `Removed a stale startup entry: ${it.path}`);
+      }
+    }
+  } catch (e) { log("warn", `Startup entry check failed: ${e && e.message}`); }
+}
+
 app.whenReady().then(() => {
+  repairLoginItems();
   log("info", `Deep Focus ${app.getVersion()} starting${PROFILE ? ` · profile ${PROFILE}` : ""}${DEBUG ? " · verbose" : ""} · Windows ${require("os").release()} · Electron ${process.versions.electron}`);
   log("info", `App tracking: ${monitor.available() ? "available" : "not available" + (monitor.loadError() ? ` (${monitor.loadError()})` : "")}`);
   app.on("before-quit", () => log("info", "Quitting"));
