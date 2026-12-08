@@ -7,8 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { downloadArtifact } = require("@electron/get");
-const extract = require("extract-zip");
-const archiver = require("archiver");
+const yauzl = require("yauzl");
 const ResEdit = require("resedit");
 
 const ROOT = path.join(__dirname, "..");
@@ -39,10 +38,37 @@ function setExeResources(exePath) {
   fs.writeFileSync(exePath, Buffer.from(exe.generate()));
 }
 
-function zipFolder(dir, file) {
+// Unzips the official Electron download. Every entry must stay inside `dir`, and links are refused.
+async function extract(zipFile, dir) {
+  const root = path.resolve(dir);
+  const zip = await yauzl.openPromise(zipFile, { lazyEntries: true, validateEntrySizes: true });
+  await new Promise((resolve, reject) => {
+    zip.on("error", reject);
+    zip.on("end", resolve);
+    zip.on("entry", entry => {
+      const target = path.resolve(root, entry.fileName);
+      const mode = (entry.externalFileAttributes >>> 16) & 0o170000;
+      if (target !== root && !target.startsWith(root + path.sep)) return reject(new Error("Unsafe path in zip: " + entry.fileName));
+      if (mode === 0o120000) return reject(new Error("Link in zip refused: " + entry.fileName));
+      if (/\/$/.test(entry.fileName)) { fs.mkdirSync(target, { recursive: true }); return zip.readEntry(); }
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      zip.openReadStream(entry, (err, rs) => {
+        if (err) return reject(err);
+        const ws = fs.createWriteStream(target);
+        ws.on("error", reject); ws.on("close", () => zip.readEntry());
+        rs.on("error", reject); rs.pipe(ws);
+      });
+    });
+    zip.readEntry();
+  });
+  zip.close();
+}
+
+async function zipFolder(dir, file) {
+  const { ZipArchive } = await import("archiver");
   return new Promise((resolve, reject) => {
     const out = fs.createWriteStream(file);
-    const zip = archiver("zip", { zlib: { level: 9 } });
+    const zip = new ZipArchive({ zlib: { level: 9 } });
     out.on("close", resolve); zip.on("error", reject);
     zip.pipe(out); zip.directory(dir, path.basename(dir)); zip.finalize();
   });
@@ -53,7 +79,7 @@ function zipFolder(dir, file) {
   console.log(`Downloading Electron ${electronVersion} for Windows x64…`);
   const zip = await downloadArtifact({ version: electronVersion, artifactName: "electron", platform: "win32", arch: "x64" });
   fs.rmSync(DIST, { recursive: true, force: true });
-  await extract(zip, { dir: DIST });
+  await extract(zip, DIST);
 
   fs.renameSync(path.join(DIST, "electron.exe"), path.join(DIST, "DeepFocus.exe"));
   fs.rmSync(path.join(DIST, "resources", "default_app.asar"), { force: true });
