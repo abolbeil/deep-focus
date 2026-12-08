@@ -22,7 +22,10 @@
   const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
   const addDays = (t, n) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
   const dayStart = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
-  const weekStart = t => { const d = new Date(dayStart(t)); return addDays(d.getTime(), -((d.getDay() + 6) % 7)); };
+  // First day of the week follows the user's region (Monday in most of Europe, Sunday in the US, Saturday in much of the Gulf).
+  const FIRST = (() => { try { const l = new Intl.Locale(navigator.language); const w = l.getWeekInfo ? l.getWeekInfo() : l.weekInfo; const f = w && w.firstDay; return Number.isInteger(f) ? f % 7 : 1; } catch { return 1; } })();
+  const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const weekStart = t => { const d = new Date(dayStart(t)); return addDays(d.getTime(), -((d.getDay() - FIRST + 7) % 7)); };
   // A report period: a = first day (start), b = day after the last day (start)
   function makeRange(kind, a, b){
     const A = new Date(a), L = new Date(addDays(b, -1));
@@ -331,8 +334,8 @@
       const calWrap = el("section", "rp-sec rp-calsec");
       calWrap.append(el("h2", null, "Daily focus vs goal"));
       const cal = el("div", "rp-cal");
-      for (const w of ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]) cal.append(el("div", "rp-dow", w));
-      const offset = (new Date(range.a).getDay() + 6) % 7;
+      for (let k = 0; k < 7; k++) cal.append(el("div", "rp-dow", DOW[(FIRST + k) % 7]));
+      const offset = (new Date(range.a).getDay() - FIRST + 7) % 7;
       for (let i = 0; i < offset; i++) cal.append(el("div", "rp-cell blank"));
       for (const d of R.days) {
         const c = el("div", "rp-cell " + d.status);

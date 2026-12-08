@@ -40,10 +40,10 @@
 .rp-cell.hit{background:var(--p-ok);color:#fff}
 .rp-cell.hit .rp-dv::before{content:"✓ "}
 .rp-cell.today{outline:2px solid var(--p-ink);outline-offset:-2px}
-.rp-cell.nottracked,.rp-cell.nodata{background:#eef0f4;color:#8f94a1;border:1px dashed #cdd1da}
+.rp-cell.nottracked,.rp-cell.nodata{background:#eef0f4;color:#5f6472;border:1px dashed #cdd1da}
 .rp-cell.nottracked .rp-dv,.rp-cell.nodata .rp-dv{font-size:9px;letter-spacing:.04em}
 .rp-cell.off{background:var(--p-soft);color:#a8acb8}
-.rp-cell.future{background:none;border-style:dashed;color:#b8bcc6}
+.rp-cell.future{background:none;border-style:dashed;color:#6f7482}
 .rp-bars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;height:170px;align-items:end;border-bottom:1px solid var(--p-ink);padding-top:14px}
 .rp-col{display:flex;flex-direction:column;align-items:center;height:100%;min-width:0}
 .rp-col small{font:400 9px var(--f-mono);color:var(--p-muted);padding-top:3px;position:absolute;bottom:-16px}
@@ -54,8 +54,8 @@
 .rp-stack i.wait{background:var(--p-wait)} .rp-legend i.wait{background:var(--p-wait)}
 .rp-stack i.ok{background:var(--p-ok)} .rp-stack i.bad{background:var(--p-bad)} .rp-stack i.meet{background:var(--p-meet)} .rp-stack i.over{background:var(--p-over)}
 .rp-stack i.idle{background:#e3e6ec;border-radius:3px 3px 0 0}
-.rp-col.we small{color:#b8bcc6}
-.rp-goal{position:absolute;left:0;right:0;border-top:1.5px dashed var(--p-ink);opacity:.55;pointer-events:none;z-index:1}
+.rp-col.we small{color:#6f7482}
+.rp-goal{position:absolute;left:0;right:0;border-top:1.5px dashed color-mix(in srgb,var(--p-ink) 55%,transparent);pointer-events:none;z-index:1}
 .rp-goal span{position:absolute;right:0;top:-15px;font:600 9px var(--f-mono);background:var(--p-bg);padding:0 3px}
 .rp-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:26px;font-size:11px;color:var(--p-muted)}
 .rp-legend span{display:flex;align-items:center;gap:5px}
@@ -67,12 +67,12 @@
 .rp-table th{text-align:left;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--p-muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--p-ink)}
 .rp-table td{padding:5px 8px;border-bottom:1px solid var(--p-line);font-family:var(--f-mono);white-space:nowrap}
 .rp-table td:first-child{font-family:var(--f-display)}
-.rp-table tr.nottracked td,.rp-table tr.nodata td{color:#a3a7b3;background:#f7f8fa}
+.rp-table tr.nottracked td,.rp-table tr.nodata td{color:#646a77;background:#f7f8fa}
 .rp-table td.rp-na{font-family:var(--f-display);font-style:italic}
 .rp-table tfoot td{font-weight:700;border-top:1px solid var(--p-ink);border-bottom:0}
-.c-wait{color:var(--p-wait)}
-.c-ok{color:var(--p-ok)} .c-bad{color:var(--p-bad)} .c-meet{color:var(--p-meet)} .c-over{color:var(--p-over)} .c-idle{color:var(--p-muted)}
-.c-hit{color:var(--p-ok);font-weight:700} .c-miss{color:var(--p-muted)}
+.c-wait{color:#a35200}
+.c-ok{color:#0b7a43} .c-bad{color:#c4142d} .c-meet{color:var(--p-meet)} .c-over{color:var(--p-over)} .c-idle{color:var(--p-muted)}
+.c-hit{color:#0b7a43;font-weight:700} .c-miss{color:var(--p-muted)}
 .rp-high{margin:0 0 18px;padding-left:18px;font-size:13px;line-height:1.6}
 .rp-notes{width:100%;border:1px solid var(--p-line);border-radius:8px;padding:10px;font:400 13px/1.5 var(--f-display);color:var(--p-ink);background:var(--p-soft);resize:vertical}
 .rp-notes-print{white-space:pre-wrap;font-size:13px;line-height:1.5;margin:0}
@@ -110,7 +110,7 @@
 .rp-tname{white-space:normal!important;max-width:380px}
 @media print{.rp-tasks{break-inside:auto}}
 .rp-stack i.int,.rp-legend i.int{background:var(--p-int)} .rp-stack i.brk,.rp-legend i.brk{background:var(--p-brk)}
-.c-int{color:var(--p-int)} .c-brk{color:var(--p-brk)}
+.c-int{color:#b34100} .c-brk{color:#0a7068}
 .rp-picks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:820px;margin:0 auto 12px}
 .rp-pill{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:500 12px var(--f-display);cursor:pointer}
 .rp-pill:hover{border-color:var(--accent)}

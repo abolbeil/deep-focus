@@ -32,8 +32,9 @@ process.on("unhandledRejection", e => log("error", "Unhandled promise:", e));
 // Page errors, crashes and hangs go to the log too
 function watchContents(win, name) {
   const wc = win.webContents;
-  wc.on("console-message", (_e, level, message, line, source) => {
-    if (level >= 2 || DEBUG) log(level >= 3 ? "error" : level === 2 ? "warn" : "debug", `[${name}] ${message} (${path.basename(String(source || ""))}:${line})`);
+  wc.on("console-message", e => {
+    const lv = { error: 3, warning: 2, info: 1 }[e.level] ?? 0;
+    if (lv >= 2 || DEBUG) log(lv >= 3 ? "error" : lv === 2 ? "warn" : "debug", `[${name}] ${e.message} (${path.basename(String(e.sourceId || ""))}:${e.lineNumber})`);
   });
   wc.on("render-process-gone", (_e, d) => log("error", `[${name}] page crashed: ${d.reason} (code ${d.exitCode})`));
   wc.on("unresponsive", () => log("warn", `[${name}] not responding`));
@@ -216,10 +217,11 @@ ipcMain.handle("df:save-csv", async (e, text, name) => {
   try { fs.writeFileSync(r.filePath, "\ufeff" + String(text).slice(0, 1e6), "utf8"); shell.showItemInFolder(r.filePath); return { ok: true, file: path.basename(r.filePath) }; }
   catch { return { ok: false }; }
 });
-ipcMain.handle("df:copy", (e, text) => {
+// Electron 44+ made clipboard writes asynchronous; this works with either form.
+const copyText = text => Promise.resolve().then(() => clipboard.writeText(String(text))).then(() => true, () => false);
+ipcMain.handle("df:copy", async (e, text) => {
   const ok = [reportWin, dash, widget].some(w => w && e.sender === w.webContents);
-  if (ok) clipboard.writeText(String(text).slice(0, 50000));
-  return ok;
+  return ok ? copyText(String(text).slice(0, 50000)) : false;
 });
 ipcMain.on("df:open-report", openReport);
 
@@ -769,7 +771,7 @@ function menuTemplate(fromTray) {
     { type: "separator" },
     { label: "Quick guide…", click: () => openDashboard("guide") },
     { label: "Troubleshooting", submenu: [
-      { label: "Copy diagnostics", sublabel: "Paste them into a bug report", click: () => { clipboard.writeText(diagnostics()); log("info", "Diagnostics copied"); } },
+      { label: "Copy diagnostics", sublabel: "Paste them into a bug report", click: () => { copyText(diagnostics()); log("info", "Diagnostics copied"); } },
       { label: "Open log folder", click: () => { fs.mkdirSync(LOG_DIR(), { recursive: true }); shell.openPath(LOG_DIR()); } },
       ...(DEBUG ? [
         { type: "separator" },
@@ -778,7 +780,7 @@ function menuTemplate(fromTray) {
         { label: "Reload widget", click: () => widget?.webContents.reload() }
       ] : []),
       { type: "separator" },
-      { label: "Report a problem on GitHub…", click: () => { clipboard.writeText(diagnostics()); shell.openExternal(REPO_URL + "/issues/new?template=bug_report.yml"); } }
+      { label: "Report a problem on GitHub…", click: () => { copyText(diagnostics()).then(() => shell.openExternal(REPO_URL + "/issues/new?template=bug_report.yml")); } }
     ] },
     { label: "About Deep Focus…", click: showAbout },
     { type: "separator" },

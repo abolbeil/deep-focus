@@ -22,14 +22,15 @@
 /* Skins — each a committed look, overriding the auto palette */
 :root[data-skin="ember"]{--bg:#140b08;--bg2:#2a130b;--panel:#1f100bcc;--line:#3d2015;--fg:#fbe9df;--muted:#c09582;--accent:#ff7a3d;--accent2:#ffcf5a;--on:#140b08;--glow:#ff7a3d55;color-scheme:dark}
 :root[data-skin="tide"]{--bg:#061a1f;--bg2:#0b2e36;--panel:#0b252bcc;--line:#16424b;--fg:#dff6f5;--muted:#86b6b6;--accent:#2fd3c3;--accent2:#5aa8ff;--on:#061a1f;--glow:#2fd3c355;color-scheme:dark}
-:root[data-skin="sakura"]{--bg:#fdf3f5;--bg2:#f7dfe6;--panel:#ffffffd9;--line:#efcfd9;--fg:#3b1d27;--muted:#93626f;--accent:#d9487a;--accent2:#8f6bd6;--on:#ffffff;--glow:#d9487a40;color-scheme:light}
+:root[data-skin="sakura"]{--bg:#fdf3f5;--bg2:#f7dfe6;--panel:#ffffffd9;--line:#efcfd9;--fg:#3b1d27;--muted:#93626f;--accent:#c2366a;--accent2:#8f6bd6;--on:#ffffff;--glow:#d9487a40;color-scheme:light}
 :root[data-skin="matcha"]{--bg:#eef0e4;--bg2:#dde3cc;--panel:#fbfcf5d9;--line:#cfd6b9;--fg:#1f2617;--muted:#667052;--accent:#4f7a28;--accent2:#b8862b;--on:#fbfcf5;--glow:#4f7a2840;color-scheme:light}
 :root[data-skin="graphite"]{--bg:#121315;--bg2:#1c1e21;--panel:#1a1c1fcc;--line:#2c2f33;--fg:#e8e9eb;--muted:#8b9096;--accent:#e8e9eb;--accent2:#9aa3ad;--on:#121315;--glow:#ffffff22;color-scheme:dark}
 
 /* Semantic neon: focused vs lost time */
-:root,:root[data-skin="sakura"],:root[data-skin="matcha"]{--brk:#0d9488;--brk-glow:#0d948855;--int:#ea580c;--int-glow:#ea580c55;--wait:#d97706;--wait-glow:#d9770655;--away:#7c8aa5;--meet:#8b3df0;--meet-glow:#8b3df055;--idle:#b9b4c4;--over:#2563eb;--over-glow:#2563eb55;--ok:#0fae5a;--ok-glow:#0fae5a55;--bad:#e3263f;--bad-glow:#e3263f55;--track:#ebe7f2;--tick:#00000018}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not([data-skin="sakura"]):not([data-skin="matcha"]){--brk:#2dd4bf;--brk-glow:#2dd4bf88;--int:#ff8a3d;--int-glow:#ff8a3d99;--wait:#ffb020;--wait-glow:#ffb02099;--away:#55627e;--meet:#c26bff;--meet-glow:#c26bff99;--idle:#4a4658;--over:#3aa8ff;--over-glow:#3aa8ff99;--ok:#3dff8f;--ok-glow:#3dff8f99;--bad:#ff3358;--bad-glow:#ff335899;--track:#07060c;--tick:#ffffff16}}
-:root[data-theme="dark"]:not([data-skin="sakura"]):not([data-skin="matcha"]),:root[data-skin="ember"],:root[data-skin="tide"],:root[data-skin="graphite"]{--brk:#2dd4bf;--brk-glow:#2dd4bf88;--int:#ff8a3d;--int-glow:#ff8a3d99;--wait:#ffb020;--wait-glow:#ffb02099;--away:#55627e;--meet:#c26bff;--meet-glow:#c26bff99;--idle:#4a4658;--over:#3aa8ff;--over-glow:#3aa8ff99;--ok:#3dff8f;--ok-glow:#3dff8f99;--bad:#ff3358;--bad-glow:#ff335899;--track:#07060c;--tick:#ffffff16}
+:root,:root[data-skin="sakura"],:root[data-skin="matcha"]{--brk:#0d9488;--brk-glow:#0d948855;--int:#ea580c;--int-glow:#ea580c55;--wait:#d97706;--wait-glow:#d9770655;--away:#7c8aa5;--meet:#8b3df0;--meet-glow:#8b3df055;--idle:#b9b4c4;--over:#2563eb;--over-glow:#2563eb55;--ok:#0fae5a;--ok-glow:#0fae5a55;--ok-text:#0a7a3e;--bad:#e3263f;--bad-text:#c4142d;--bad-glow:#e3263f55;--track:#ebe7f2;--tick:#00000018}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not([data-skin="sakura"]):not([data-skin="matcha"]){--brk:#2dd4bf;--brk-glow:#2dd4bf88;--int:#ff8a3d;--int-glow:#ff8a3d99;--wait:#ffb020;--wait-glow:#ffb02099;--away:#55627e;--meet:#c26bff;--meet-glow:#c26bff99;--idle:#4a4658;--over:#3aa8ff;--over-glow:#3aa8ff99;--ok:#3dff8f;--ok-glow:#3dff8f99;--ok-text:#3dff8f;--bad:#ff3358;--bad-text:#ff3358;--bad-glow:#ff335899;--track:#07060c;--tick:#ffffff16}}
+:root[data-theme="dark"]:not([data-skin="sakura"]):not([data-skin="matcha"]),:root[data-skin="ember"],:root[data-skin="tide"],:root[data-skin="graphite"]{--brk:#2dd4bf;--brk-glow:#2dd4bf88;--int:#ff8a3d;--int-glow:#ff8a3d99;--wait:#ffb020;--wait-glow:#ffb02099;--away:#55627e;--meet:#c26bff;--meet-glow:#c26bff99;--idle:#4a4658;--over:#3aa8ff;--over-glow:#3aa8ff99;--ok:#3dff8f;--ok-glow:#3dff8f99;--ok-text:#3dff8f;--bad:#ff3358;--bad-text:#ff3358;--bad-glow:#ff335899;--track:#07060c;--tick:#ffffff16}
+:root[data-skin="tide"]{--bad-text:#ff6b81}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -44,7 +45,7 @@ body{
 .wrap{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.brand{font-weight:700;letter-spacing:.02em;font-size:15px;display:flex;gap:8px;align-items:center}
+.brand{margin:0;font-family:inherit;font-weight:700;letter-spacing:.02em;font-size:15px;display:flex;gap:8px;align-items:center}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);transition:background .3s,box-shadow .3s;flex:none}
 .running .dot{background:var(--accent);box-shadow:0 0 0 4px var(--glow);animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 8px transparent}}
@@ -343,7 +344,7 @@ details[open] summary{margin-bottom:12px}
 .wl-logo{display:flex;align-items:center;gap:8px;font:600 13px var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .wl-step{display:flex;flex-direction:column;gap:12px}
 .wl-f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
-.wl-f small{color:var(--muted);opacity:.8}
+.wl-f small{color:var(--muted)}
 .wl-f input,.wl-f select{height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--fg);padding:0 10px;font:400 14px var(--f-display)}
 .wl-row{display:flex;gap:10px;flex-wrap:wrap}.wl-row .wl-f{flex:1 1 120px}
 .wl-days{display:flex;gap:6px;flex-wrap:wrap}
@@ -474,9 +475,9 @@ kbd{font:500 11px var(--f-mono);border:1px solid var(--line);border-bottom-width
   </div>
 </div>
 
-<div class="wrap" id="app">
+<div class="wrap" id="app" role="main">
   <div class="top">
-    <div class="brand"><span class="dot"></span>Deep Focus</div>
+    <h1 class="brand"><span class="dot"></span>Deep Focus</h1>
     <div class="row">
       <button class="icon-btn" id="guideBtn" title="How Deep Focus works">Guide</button>
       <button class="icon-btn" id="reportBtn" title="Reports for a day, week, month or any dates">Report</button>
@@ -498,7 +499,7 @@ kbd{font:500 11px var(--f-mono);border:1px solid var(--line);border-bottom-width
         <circle class="track" cx="100" cy="100" r="92"/>
         <circle class="prog" id="ring" cx="100" cy="100" r="92" stroke-dasharray="578.05" stroke-dashoffset="578.05"/>
       </svg>
-      <button class="toggle" id="toggle" aria-pressed="false" aria-label="Start focus">
+      <button class="toggle" id="toggle" aria-pressed="false">
         <span class="state" id="state">Tap to focus</span>
         <span class="clock" id="clock">00:00</span>
         <span class="goal-line" id="ringLabel">0m / 5h today</span>
@@ -1084,7 +1085,6 @@ kbd{font:500 11px var(--f-mono);border:1px solid var(--line);border-bottom-width
     $("miniBtn").setAttribute("aria-pressed", String(S.mini));
     $("miniBtn").textContent = S.mini ? "Full" : "Mini";
     $("toggle").setAttribute("aria-pressed", String(run));
-    $("toggle").setAttribute("aria-label", run ? "Stop focus" : "Start focus");
     const ct = dfCurTask(S);
     $("state").textContent = run ? (S.running.t || "Focusing") : ct ? "Tap to start task" : "Tap to focus";
     $("intent").disabled = run || !!ct;
