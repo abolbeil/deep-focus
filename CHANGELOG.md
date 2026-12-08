@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.2 (2026-12-08)
+
+- Security: Electron 33 (end of life since April 2025) updated to Electron 45.6.1, with current Chromium
+  security fixes. koffi updated to 2.16.4.
+- Build tools: archiver 8 and a small checked unzip replace extract-zip; `npm audit` reports no known
+  vulnerabilities.
+- Accessibility (WCAG 2.2 AA, checked with axe in all six themes, light and dark):
+  - Higher-contrast text for the widget's focus and lost figures, report colours, calendar days and
+    welcome notes. The Sakura accent is slightly deeper.
+  - The focus button's spoken name now matches what it shows; the dashboard has a main heading and landmark.
+- Reports: the calendar and "This week" start on the first day of the week for your region (for example
+  Sunday in the US and Saudi Arabia, Monday in Europe and the UAE).
+- Copying a report summary or diagnostics works with Electron's new asynchronous clipboard.
+
 ## 1.0.1 (2026-12-07)
 
 - "Launch at Windows startup": an entry left pointing at a missing Deep Focus.exe, or into another Windows
